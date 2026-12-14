@@ -77,43 +77,43 @@ export function HubHome({ onNavigate, onOpenExternalPanel }: HubHomeProps) {
     },
     {
       id: 'cgd',
-      title: 'Ciclo de Gestão (CGD)',
+      title: 'Ciclo de Gestão para Desempenho',
       description: 'Acompanhamento de metas por AISP.',
       icon: Compass,
-      action: () => onNavigate('paineis'),
+      href: 'https://app.powerbi.com/view?r=eyJrIjoiYWQ1OTI2ODUtZjg2OS00NmJhLTgzMmUtNGI0ZjI3OGYxNWVlIiwidCI6Ijg1NDczOTk4LTFmODEtNDAxMS1iYzk3LTg3YWUwNGU2MTIwNCJ9',
     },
     {
       id: 'anuarios',
-      title: 'Anuários Estatísticos',
-      description: 'Edições oficiais de 2025 e 2026.',
+      title: 'Anuário 2026',
+      description: 'Publicação oficial com análises e mapas estaduais.',
       icon: BookOpen,
-      action: () => onNavigate('dados'),
+      href: 'https://anuarioamsegpub-geoseguranca.hub.arcgis.com/',
     },
     {
       id: 'notas',
-      title: 'Notas Técnicas',
-      description: 'Critérios e metodologia da SSP-AM.',
+      title: 'Notas Técnicas e Normas',
+      description: 'Critérios, metodologia e portarias do MJSP.',
       icon: FileText,
       action: () => onNavigate('normas'),
     },
     {
-      id: 'normas',
-      title: 'Normas e Catálogo',
-      description: 'Portarias MJSP e padrões ConSinesp.',
+      id: 'catalogo',
+      title: 'Catálogo de Classificação',
+      description: 'Dicionário oficial de indicadores criminais.',
       icon: ShieldCheck,
-      action: () => onNavigate('normas'),
+      href: 'https://www.ssp.am.gov.br/wp-content/uploads/2026/03/Catalogo_de_Classificacao_Criminal_Amazonas_2026.pdf',
     },
   ];
 
   return (
     <div className="bg-[#0e2136] text-white">
-      {/* HERO ARQUITETÔNICO COM MOTION DE SEGURANÇA E ESTATÍSTICA */}
-      <section className="relative overflow-hidden border-b border-white/10 pb-20 pt-16 sm:pb-24 sm:pt-24">
+      {/* HERO ARQUITETÔNICO COM MOTION DO AMAZONAS */}
+      <section className="relative flex min-h-[480px] items-center overflow-hidden border-b border-white/10 py-20 sm:py-24">
         <HeroMotionCanvas />
 
         <div className="relative mx-auto max-w-5xl px-4 text-center sm:px-6 lg:px-8">
-          <h1 className="mx-auto max-w-4xl font-display text-[clamp(2.4rem,5.4vw,4.4rem)] font-bold leading-[0.98] text-white">
-            Segurança Pública em Dados
+          <h1 className="mx-auto max-w-4xl font-display text-[clamp(2.3rem,5vw,4.1rem)] font-bold leading-[1.02] text-white">
+            Dados Abertos de Segurança Pública
           </h1>
           <p className="mx-auto mt-5 max-w-xl text-base leading-relaxed text-slate-200">
             Painéis temáticos, mapas no ArcGIS, séries históricas e normas da
@@ -192,17 +192,6 @@ export function HubHome({ onNavigate, onOpenExternalPanel }: HubHomeProps) {
                 )}
               </div>
             )}
-          </div>
-
-          <div className="mt-7">
-            <button
-              type="button"
-              onClick={() => onNavigate('paineis')}
-              className="interactive-btn inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-bold text-[#0e2136] hover:bg-slate-200"
-            >
-              Explorar painéis
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </button>
           </div>
         </div>
       </section>

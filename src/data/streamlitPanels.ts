@@ -123,7 +123,7 @@ export const STREAMLIT_PANELS: StreamlitPanelLink[] = [
   },
   {
     id: 'ciclo-gestao-desempenho',
-    title: 'Ciclo de Gestão para Desempenho (CGD)',
+    title: 'Ciclo de Gestão para Desempenho',
     description: 'Central de acompanhamento de desempenho operacional.',
     group: 'Consultas e gestão',
     iconKey: 'cgd',
@@ -141,7 +141,7 @@ export const STREAMLIT_PANELS: StreamlitPanelLink[] = [
   },
   {
     id: 'indicadores-brasil',
-    title: 'Indicadores criminais Brasil (MJSP / Sinesp)',
+    title: 'Indicadores criminais Brasil',
     description: 'Painel nacional comparativo do Ministério da Justiça.',
     group: 'Mapas e referências',
     iconKey: 'brasil',

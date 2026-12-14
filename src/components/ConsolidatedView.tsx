@@ -57,8 +57,8 @@ export function ConsolidatedView({ tables }: ConsolidatedViewProps) {
   return (
     <div className="bg-[#0e2136] text-white">
       <PageHeroBanner
-        title="Números consolidados do anuário (2015–2025)"
-        subtitle="Série histórica estadual homologada para consulta e download."
+        title="Números consolidados do anuário"
+        subtitle="Série histórica estadual homologada de 2015 a 2025."
       />
 
       <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">

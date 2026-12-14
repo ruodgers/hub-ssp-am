@@ -246,10 +246,10 @@ export function App() {
               Institucional
             </div>
             <p className="mt-3 text-sm text-slate-400">
-              Av. Torquato Tapajós, 5555 · Flores, Manaus - AM
+              Rua Olegário Mariano, nº 99 · Santo Agostinho, Manaus - AM
             </p>
             <p className="mt-1 text-sm text-slate-400">
-              SEAGI · Gerência de Estatística (CIESP)
+              SEAGI · Gerência de Estatística · CIESP
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
               <button
