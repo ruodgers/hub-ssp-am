@@ -1,0 +1,72 @@
+@import "tailwindcss";
+
+:root {
+  --bg-ciesp-deep: #0e2136;
+  --bg-ciesp-card: #16304b;
+  --bg-surface: #f4f7fa;
+  --text-primary: #0f172a;
+  --text-muted: #475569;
+  --accent-ssp-gold: #e5b81b;
+  --accent-ssp-green: #22c55e;
+
+  --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+  font-family: var(--font-body);
+  color: var(--text-primary);
+  background-color: var(--bg-ciesp-deep);
+}
+
+h1, h2, h3, .font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.025em;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+html.high-contrast {
+  --bg-ciesp-deep: #000000;
+  --bg-ciesp-card: #0a0a0a;
+  --bg-surface: #ffffff;
+  --text-primary: #000000;
+  --text-muted: #1e293b;
+  --accent-ssp-gold: #ffd400;
+}
+
+html.high-contrast a {
+  text-decoration: underline;
+}
+
+.interactive-card {
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.interactive-card:hover {
+  transform: translateY(-2px);
+}
+
+.interactive-btn {
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .interactive-card,
+  .interactive-btn {
+    transition: none;
+  }
+  .interactive-card:hover {
+    transform: none;
+  }
+}
