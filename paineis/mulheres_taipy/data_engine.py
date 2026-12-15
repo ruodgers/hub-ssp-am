@@ -1,0 +1,599 @@
+"""
+Motor analítico em Polars (engine escrita em Rust) para o painel
+Mulheres Vítimas de Violência Doméstica (SSP-AM / CIESP).
+
+Processa diretamente a base anonimizada completa (171.178+ registros, 2022–nov/2026)
+com deduplicação por vítima (`ID_VITIMA_ANONIMIZADO`) e por vínculo vítima-natureza
+(`ID_VITIMA_NATUREZA_ANONIMIZADO`), mantendo PERSEGUIÇÃO e PERSEGUIÇÃO (STALKING)
+estritamente separados.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+import os
+from pathlib import Path
+import urllib.request
+import polars as pl
+
+ALL_MONTHS = [
+    "JAN", "FEV", "MAR", "ABR", "MAI", "JUN",
+    "JUL", "AGO", "SET", "OUT", "NOV", "DEZ",
+]
+MONTH_FULL_TO_ABBR = {
+    "JANEIRO": "JAN",
+    "FEVEREIRO": "FEV",
+    "MARÇO": "MAR",
+    "MARCO": "MAR",
+    "ABRIL": "ABR",
+    "MAIO": "MAI",
+    "JUNHO": "JUN",
+    "JULHO": "JUL",
+    "AGOSTO": "AGO",
+    "SETEMBRO": "SET",
+    "OUTUBRO": "OUT",
+    "NOVEMBRO": "NOV",
+    "DEZEMBRO": "DEZ",
+}
+MONTH_ABBR_TO_NUM = {m: i for i, m in enumerate(ALL_MONTHS, start=1)}
+ALL_YEARS = [2026, 2025, 2024, 2023, 2022]
+
+DATA_PATH = Path(__file__).resolve().parent / "data" / "base_vitimas_violencia_domestica_sem_identificacao.csv"
+
+MUNI_COORDS: dict[str, tuple[str, float, float]] = {
+    "MANAUS": ("Capital", -3.1190, -60.0217),
+    "MANACAPURU": ("Região Metropolitana", -3.2997, -60.6206),
+    "ITACOATIARA": ("Médio Amazonas", -3.1431, -58.4442),
+    "TEFÉ": ("Médio Solimões", -3.3544, -64.7114),
+    "TEFE": ("Médio Solimões", -3.3544, -64.7114),
+    "COARI": ("Médio Solimões", -4.0850, -63.1414),
+    "HUMAITÁ": ("Madeira", -7.5061, -63.0208),
+    "HUMAITA": ("Madeira", -7.5061, -63.0208),
+    "IRANDUBA": ("Região Metropolitana", -3.2847, -60.1861),
+    "PRESIDENTE FIGUEIREDO": ("Região Metropolitana", -2.0342, -60.0253),
+    "PARINTINS": ("Baixo Amazonas", -2.6287, -56.7358),
+    "TABATINGA": ("Alto Solimões", -4.2319, -69.9383),
+    "RIO PRETO DA EVA": ("Região Metropolitana", -2.6994, -59.7000),
+    "AUTAZES": ("Região Metropolitana", -3.5797, -59.1306),
+    "CAREIRO": ("Região Metropolitana", -3.7681, -60.3694),
+    "BOCA DO ACRE": ("Purus", -8.7522, -67.3978),
+    "LÁBREA": ("Purus", -7.2586, -64.7981),
+    "LABREA": ("Purus", -7.2586, -64.7981),
+    "MAUÉS": ("Baixo Amazonas", -3.3836, -57.7186),
+    "MAUES": ("Baixo Amazonas", -3.3836, -57.7186),
+    "BORBA": ("Madeira", -4.3886, -59.5936),
+    "BARCELOS": ("Rio Negro", -0.9750, -62.9239),
+    "SÃO GABRIEL DA CACHOEIRA": ("Rio Negro", -0.1303, -67.0892),
+    "EIRUNEPÉ": ("Juruá", -6.6603, -69.8736),
+    "BENJAMIN CONSTANT": ("Alto Solimões", -4.3831, -70.0311),
+    "MANICORÉ": ("Madeira", -5.8092, -61.3003),
+    "APUÍ": ("Madeira", -7.1972, -59.8914),
+    "NOVO AIRÃO": ("Região Metropolitana", -2.6214, -60.9442),
+    "CAREIRO DA VÁRZEA": ("Região Metropolitana", -3.1967, -59.8261),
+    "NOVA OLINDA DO NORTE": ("Madeira", -3.8881, -59.0942),
+    "CODAJÁS": ("Médio Solimões", -3.8367, -62.0569),
+    "SÃO PAULO DE OLIVENÇA": ("Alto Solimões", -3.3783, -68.8725),
+    "CARAUARI": ("Juruá", -4.8828, -66.8958),
+    "ITAPIRANGA": ("Médio Amazonas", -2.7489, -58.0219),
+    "URUCARÁ": ("Baixo Amazonas", -2.5364, -57.7600),
+}
+
+
+def resolve_data_path() -> Path:
+    """Resolve a fonte CSV local ou via URL direta (ex.: Google Drive) com cache local."""
+    remote_url = os.getenv("GOOGLE_DRIVE_CSV_URL") or os.getenv("DATA_SOURCE_URL")
+    if remote_url:
+        DATA_PATH.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            urllib.request.urlretrieve(remote_url, DATA_PATH)
+        except Exception:
+            if not DATA_PATH.exists():
+                raise
+    return DATA_PATH
+
+
+def load_raw_df() -> pl.DataFrame:
+    df = pl.read_csv(
+        resolve_data_path(),
+        separator=";",
+        infer_schema_length=5000,
+        null_values=["", "NULL", "null"],
+    )
+    return (
+        df.with_columns(
+            pl.col("ANO_INICIO_FATO").cast(pl.Int64),
+            pl.col("MES_INICIO_FATO")
+            .str.to_uppercase()
+            .replace(MONTH_FULL_TO_ABBR)
+            .alias("Mes"),
+            pl.col("DATA_REFERENCIA_ANALITICA")
+            .str.to_date("%Y-%m-%d", strict=False)
+            .alias("Data_Ref"),
+            pl.col("MUNICIPIO_FATO").fill_null("NÃO INFORMADO").str.strip_chars().alias("Municipio"),
+            pl.col("GRUPO_NATUREZA").fill_null("NÃO INFORMADO").str.strip_chars().alias("Natureza"),
+            pl.col("FAIXA_ETARIA_PAINEL").fill_null("Não informado").alias("Faixa"),
+            pl.col("ENVOLVIDO_RACA_COR").fill_null("Não informado").alias("Raca"),
+            pl.col("ENVOLVIDO_ESTADO_CIVIL").fill_null("Não informado").alias("Estado_Civil"),
+            pl.col("ENVOLVIDO_ESCOLARIDADE").fill_null("Não informado").alias("Escolaridade"),
+            pl.col("ENVOLVIDO_PROFISSAO").fill_null("Não informado").alias("Profissao"),
+            pl.col("TIPO_LOCAL_FATO").fill_null("Não informado").alias("Local"),
+            pl.col("TURNO_INICIO_FATO").fill_null("Não informado").alias("Turno"),
+            pl.col("DIA_SEMANA_INICIO_FATO").fill_null("Não informado").alias("Dia"),
+            pl.col("TIPO_RELACAO_ENVOLVIDOS").fill_null("Não informado").alias("Vinculo"),
+        )
+        .with_columns(
+            pl.col("Mes").replace(MONTH_ABBR_TO_NUM).cast(pl.Int64).alias("Mes_Num"),
+        )
+    )
+
+
+DF_RAW = load_raw_df()
+
+ALL_YEARS = sorted([int(y) for y in DF_RAW["ANO_INICIO_FATO"].unique().to_list()], reverse=True)
+_LATEST_YEAR = ALL_YEARS[0]
+_LATEST_MONTH_NUMS = sorted(
+    [int(m) for m in DF_RAW.filter(pl.col("ANO_INICIO_FATO") == _LATEST_YEAR)["Mes_Num"].unique().to_list()]
+)
+DEFAULT_MONTHS = [ALL_MONTHS[m - 1] for m in _LATEST_MONTH_NUMS]
+
+
+def build_consolidated_df() -> pl.DataFrame:
+    """Totais anuais consolidados calculados para todos os anos com 12 meses completos na base."""
+    year_months = (
+        DF_RAW.group_by("ANO_INICIO_FATO")
+        .agg(pl.col("Mes_Num").n_unique().alias("n_m"))
+        .filter(pl.col("n_m") >= 12)
+        .sort("ANO_INICIO_FATO")
+    )
+    complete_years = [int(y) for y in year_months["ANO_INICIO_FATO"].to_list()]
+    nat_cols = [
+        ("Ameaça", "AMEAÇA"),
+        ("Injúria", "INJÚRIA"),
+        ("Lesão corporal", "LESÃO CORPORAL"),
+        ("Perseguição", "PERSEGUIÇÃO"),
+        ("Perseguição (Stalking)", "PERSEGUIÇÃO (STALKING)"),
+        ("Descumprimento MP", "DESCUMPRIMENTO DE MEDIDA PROTETIVA"),
+    ]
+    rows = []
+    for y in complete_years:
+        sub = DF_RAW.filter(pl.col("ANO_INICIO_FATO") == y)
+        row: dict[str, int] = {"Ano": y}
+        for label, raw_nat in nat_cols:
+            row[label] = sub.filter(pl.col("Natureza") == raw_nat)["ID_VITIMA_NATUREZA_ANONIMIZADO"].n_unique()
+        row["Total de registros"] = sub["ID_VITIMA_NATUREZA_ANONIMIZADO"].n_unique()
+        rows.append(row)
+    return pl.DataFrame(rows)
+
+
+DF_CONSOLIDATED = build_consolidated_df()
+
+
+def build_partial_year() -> dict | None:
+    """Retorna o ano mais recente se ainda estiver incompleto (< 12 meses), ou None."""
+    last = _LATEST_YEAR
+    sub = DF_RAW.filter(pl.col("ANO_INICIO_FATO") == last)
+    months = sorted(sub["Mes_Num"].unique().to_list())
+    if len(months) >= 12:
+        return None
+    prev = DF_RAW.filter(
+        (pl.col("ANO_INICIO_FATO") == last - 1) & pl.col("Mes_Num").is_in(months)
+    )
+    return {
+        "year": last,
+        "months_label": f"{ALL_MONTHS[months[0] - 1].lower()} a {ALL_MONTHS[months[-1] - 1].lower()}",
+        "total": int(sub["ID_VITIMA_NATUREZA_ANONIMIZADO"].n_unique()),
+        "prev_same_months": int(prev["ID_VITIMA_NATUREZA_ANONIMIZADO"].n_unique()),
+    }
+
+
+PARTIAL_YEAR = build_partial_year()
+
+ALL_MUNICIPALITIES = (
+    DF_RAW.group_by("Municipio")
+    .agg(pl.col("ID_VITIMA_NATUREZA_ANONIMIZADO").n_unique().alias("n"))
+    .sort("n", descending=True)["Municipio"]
+    .to_list()
+)
+
+ALL_NATURES = (
+    DF_RAW.group_by("Natureza")
+    .agg(pl.col("ID_VITIMA_NATUREZA_ANONIMIZADO").n_unique().alias("n"))
+    .sort("n", descending=True)["Natureza"]
+    .to_list()
+)
+
+
+@dataclass
+class ComputedSnapshot:
+    total_women: int
+    total_by_nature: int
+    ratio_per_woman: float
+    delta_pct_str: str
+    delta_abs_str: str
+    mun_count: int
+    narrative_summary: str
+    relationship_fill_pct: float
+    relationship_filled_n: int
+    monthly_filtered: pl.DataFrame
+    years_comp: pl.DataFrame
+    natures_filtered: pl.DataFrame
+    age_scaled: pl.DataFrame
+    race_scaled: pl.DataFrame
+    marital_scaled: pl.DataFrame
+    education_scaled: pl.DataFrame
+    profession_scaled: pl.DataFrame
+    completeness_df: pl.DataFrame
+    locations_scaled: pl.DataFrame
+    shifts_scaled: pl.DataFrame
+    weekdays_scaled: pl.DataFrame
+    heatmap_df: pl.DataFrame
+    relationships_scaled: pl.DataFrame
+    muni_filtered: pl.DataFrame
+    muni_map: pl.DataFrame
+    comparison: dict
+
+
+def fmt_int(value: int | float) -> str:
+    return f"{int(round(value)):,}".replace(",", ".")
+
+
+def _group_unique(df: pl.DataFrame, col: str, id_col: str, out_col: str, limit: int | None = None) -> pl.DataFrame:
+    res = (
+        df.group_by(col)
+        .agg(pl.col(id_col).n_unique().cast(pl.Int64).alias(out_col))
+        .sort(out_col, descending=True)
+    )
+    if limit is not None:
+        res = res.head(limit)
+    return res
+
+
+SHIFT_DISPLAY_TO_RAW = {
+    "MADRUGADA": "MADRUGADA",
+    "MANHÃ": "MATUTINO",
+    "MATUTINO": "MATUTINO",
+    "TARDE": "VESPERTINO",
+    "VESPERTINO": "VESPERTINO",
+    "NOITE": "NOTURNO",
+    "NOTURNO": "NOTURNO",
+}
+DAY_DISPLAY_TO_RAW = {
+    "DOMINGO": "DOMINGO",
+    "SEGUNDA": "SEGUNDA-FEIRA",
+    "SEGUNDA-FEIRA": "SEGUNDA-FEIRA",
+    "TERÇA": "TERÇA-FEIRA",
+    "TERÇA-FEIRA": "TERÇA-FEIRA",
+    "QUARTA": "QUARTA-FEIRA",
+    "QUARTA-FEIRA": "QUARTA-FEIRA",
+    "QUINTA": "QUINTA-FEIRA",
+    "QUINTA-FEIRA": "QUINTA-FEIRA",
+    "SEXTA": "SEXTA-FEIRA",
+    "SEXTA-FEIRA": "SEXTA-FEIRA",
+    "SÁBADO": "SÁBADO",
+}
+
+
+def _apply_extra_filters(df: pl.DataFrame, extra_filters: dict[str, list[str]] | None, skip_key: str | None = None) -> pl.DataFrame:
+    if not extra_filters:
+        return df
+    col_map = {
+        "age": "Faixa",
+        "race": "Raca",
+        "marital": "Estado_Civil",
+        "education": "Escolaridade",
+        "profession": "Profissao",
+        "location": "Local",
+        "relationship": "Vinculo",
+        "shift": "Turno",
+        "weekday": "Dia",
+    }
+    for key, vals in extra_filters.items():
+        if key == skip_key or not vals:
+            continue
+        col = col_map.get(key)
+        if not col:
+            continue
+        upper_vals = [v.strip().upper() for v in vals if v and v.strip()]
+        if key == "shift":
+            upper_vals = [SHIFT_DISPLAY_TO_RAW.get(v, v) for v in upper_vals]
+        elif key == "weekday":
+            upper_vals = [DAY_DISPLAY_TO_RAW.get(v, v) for v in upper_vals]
+        df = df.filter(pl.col(col).str.to_uppercase().is_in(upper_vals))
+    return df
+
+
+def compute_snapshot(
+    selected_years: list[int],
+    selected_months: list[str],
+    selected_muns: list[str],
+    selected_natures: list[str],
+    extra_filters: dict[str, list[str]] | None = None,
+) -> ComputedSnapshot:
+    years = sorted(selected_years) if selected_years else [2026]
+    months = [m for m in ALL_MONTHS if m in selected_months] if selected_months else ALL_MONTHS[:11]
+
+    base_scope = DF_RAW.filter(pl.col("Mes").is_in(months))
+    if selected_muns:
+        muns_upper = [m.strip().upper() for m in selected_muns if m and m.strip()]
+        base_scope = base_scope.filter(pl.col("Municipio").str.to_uppercase().is_in(muns_upper))
+    if selected_natures:
+        nats_upper = [n.strip().upper() for n in selected_natures if n and n.strip()]
+        base_scope = base_scope.filter(pl.col("Natureza").str.to_uppercase().is_in(nats_upper))
+    base_scope = _apply_extra_filters(base_scope, extra_filters)
+
+    filtered = base_scope.filter(pl.col("ANO_INICIO_FATO").is_in(years))
+
+    total_women = filtered["ID_VITIMA_ANONIMIZADO"].n_unique()
+    total_by_nature = filtered["ID_VITIMA_NATUREZA_ANONIMIZADO"].n_unique()
+    ratio = total_by_nature / total_women if total_women > 0 else 0.0
+    mun_count = filtered["Municipio"].n_unique()
+
+    # Comparativo anual nos meses com cobertura comum ao ano selecionado
+    ref_year = max(years)
+    ref_months = (
+        base_scope.filter(pl.col("ANO_INICIO_FATO") == ref_year)["Mes"].unique().to_list()
+    )
+    common_months = ref_months if ref_months else months
+
+    years_comp = (
+        base_scope.filter(pl.col("Mes").is_in(common_months))
+        .group_by("ANO_INICIO_FATO")
+        .agg(pl.col("ID_VITIMA_ANONIMIZADO").n_unique().alias("Mulheres_Identificadas"))
+        .rename({"ANO_INICIO_FATO": "Ano"})
+        .sort("Ano")
+    )
+
+    prev_year = ref_year - 1
+    cur_map = {r["Ano"]: r["Mulheres_Identificadas"] for r in years_comp.to_dicts()}
+    cur_val = cur_map.get(ref_year, 0)
+    prev_val = cur_map.get(prev_year, 0)
+
+    if prev_val > 0:
+        delta_abs = cur_val - prev_val
+        delta_pct = (delta_abs / prev_val) * 100
+        sign = "+" if delta_abs >= 0 else ""
+        delta_pct_str = f"{sign}{delta_pct:.1f}%".replace(".", ",")
+        delta_abs_str = f"{sign}{fmt_int(delta_abs)} vs {prev_year} (meses comuns)"
+    else:
+        delta_pct_str = "Sem base"
+        delta_abs_str = "Sem ano anterior comparável no recorte"
+
+    # Comparação lado a lado: ano mais recente selecionado vs ano anterior, mesmos meses
+    def _period_metrics(year: int) -> dict:
+        sub = base_scope.filter(
+            (pl.col("ANO_INICIO_FATO") == year) & pl.col("Mes").is_in(common_months)
+        )
+        top = (
+            sub.group_by("Natureza")
+            .agg(pl.col("ID_VITIMA_NATUREZA_ANONIMIZADO").n_unique().cast(pl.Int64).alias("n"))
+            .sort("n", descending=True)
+            .head(3)
+            .to_dicts()
+        )
+        return {
+            "year": year,
+            "women": int(sub["ID_VITIMA_ANONIMIZADO"].n_unique()),
+            "by_nature": int(sub["ID_VITIMA_NATUREZA_ANONIMIZADO"].n_unique()),
+            "muns": int(sub["Municipio"].n_unique()),
+            "top_natures": top,
+        }
+
+    comparison: dict = {}
+    if prev_val > 0:
+        comparison = {
+            "months": [m for m in ALL_MONTHS if m in common_months],
+            "current": _period_metrics(ref_year),
+            "previous": _period_metrics(prev_year),
+        }
+
+    monthly_filtered = (
+        filtered.group_by(["ANO_INICIO_FATO", "Mes_Num", "Mes"])
+        .agg(
+            pl.col("ID_VITIMA_ANONIMIZADO").n_unique().alias("Mulheres_Identificadas"),
+            pl.col("ID_VITIMA_NATUREZA_ANONIMIZADO").n_unique().alias("Vitimas_Natureza"),
+        )
+        .rename({"ANO_INICIO_FATO": "Ano"})
+        .sort(["Ano", "Mes_Num"])
+    )
+
+    nature_scope = DF_RAW.filter(pl.col("ANO_INICIO_FATO").is_in(years) & pl.col("Mes").is_in(months))
+    if selected_muns:
+        nature_scope = nature_scope.filter(pl.col("Municipio").str.to_uppercase().is_in([m.strip().upper() for m in selected_muns if m and m.strip()]))
+    nature_base_women = max(nature_scope["ID_VITIMA_ANONIMIZADO"].n_unique(), 1)
+
+    natures_filtered = (
+        nature_scope.group_by("Natureza")
+        .agg(pl.col("ID_VITIMA_NATUREZA_ANONIMIZADO").n_unique().cast(pl.Int64).alias("Registros"))
+        .with_columns(
+            (pl.col("Registros") / nature_base_women * 100).round(1).alias("Percentual_Vitimas")
+        )
+        .sort("Registros", descending=True)
+        .head(15)
+    )
+
+    # Perfil: uma mulher por gráfico, prevalecendo a data do fato mais recente
+    profile_df = filtered.sort("Data_Ref", descending=True).unique(
+        subset=["ID_VITIMA_ANONIMIZADO"], keep="first"
+    )
+
+    age_order = [
+        "0 a 11 anos",
+        "12 a 17 anos",
+        "18 a 29 anos",
+        "30 a 44 anos",
+        "45 a 59 anos",
+        "60 anos ou mais",
+        "Não informado",
+    ]
+    age_raw = _group_unique(profile_df, "Faixa", "ID_VITIMA_ANONIMIZADO", "Vitimas")
+    age_dict = {r["Faixa"]: r["Vitimas"] for r in age_raw.to_dicts()}
+    age_scaled = pl.DataFrame(
+        {
+            "Faixa": age_order,
+            "Vitimas": [age_dict.get(k, 0) for k in age_order],
+        }
+    )
+
+    race_scaled = _group_unique(profile_df, "Raca", "ID_VITIMA_ANONIMIZADO", "Vitimas")
+    marital_scaled = _group_unique(profile_df, "Estado_Civil", "ID_VITIMA_ANONIMIZADO", "Vitimas")
+    education_scaled = _group_unique(profile_df, "Escolaridade", "ID_VITIMA_ANONIMIZADO", "Vitimas")
+
+    prof_all = _group_unique(profile_df, "Profissao", "ID_VITIMA_ANONIMIZADO", "Vitimas")
+    prof_top = prof_all.head(10)
+    if prof_all.height > 10:
+        other_sum = prof_all.slice(10)["Vitimas"].sum()
+        if other_sum > 0:
+            prof_top = pl.concat(
+                [prof_top, pl.DataFrame({"Profissao": ["Outras profissões"], "Vitimas": [other_sum]})]
+            )
+    profession_scaled = prof_top
+
+    # Completude calculada dinamicamente na base filtrada
+    n_prof = max(profile_df.height, 1)
+    n_rows = max(filtered.height, 1)
+    completeness_rows = [
+        ("Idade / Faixa etária", round(profile_df.filter(pl.col("Faixa") != "Não informado").height / n_prof * 100, 1)),
+        ("Raça / cor", round(profile_df.filter(pl.col("Raca") != "Não informado").height / n_prof * 100, 1)),
+        ("Estado civil", round(profile_df.filter(pl.col("Estado_Civil") != "Não informado").height / n_prof * 100, 1)),
+        ("Escolaridade", round(profile_df.filter(pl.col("Escolaridade") != "Não informado").height / n_prof * 100, 1)),
+        ("Profissão", round(profile_df.filter(pl.col("Profissao") != "Não informado").height / n_prof * 100, 1)),
+        ("Local do fato", round(filtered.filter(pl.col("Local") != "Não informado").height / n_rows * 100, 1)),
+        ("Vínculo entre envolvidos", round(filtered.filter(pl.col("Vinculo") != "Não informado").height / n_rows * 100, 1)),
+    ]
+    completeness_df = pl.DataFrame(
+        {
+            "Campo": [c[0] for c in completeness_rows],
+            "Preenchimento_Pct": [c[1] for c in completeness_rows],
+        }
+    )
+
+    locations_scaled = _group_unique(filtered, "Local", "ID_VITIMA_NATUREZA_ANONIMIZADO", "Registros")
+
+    shift_label_map = {
+        "MADRUGADA": "Madrugada",
+        "MATUTINO": "Manhã",
+        "VESPERTINO": "Tarde",
+        "NOTURNO": "Noite",
+    }
+    shifts_scaled = (
+        _group_unique(filtered, "Turno", "ID_VITIMA_NATUREZA_ANONIMIZADO", "Registros")
+        .with_columns(pl.col("Turno").replace(shift_label_map))
+    )
+
+    day_label_map = {
+        "DOMINGO": "Domingo",
+        "SEGUNDA-FEIRA": "Segunda-feira",
+        "TERÇA-FEIRA": "Terça-feira",
+        "QUARTA-FEIRA": "Quarta-feira",
+        "QUINTA-FEIRA": "Quinta-feira",
+        "SEXTA-FEIRA": "Sexta-feira",
+        "SÁBADO": "Sábado",
+    }
+    weekdays_scaled = (
+        _group_unique(filtered, "Dia", "ID_VITIMA_NATUREZA_ANONIMIZADO", "Registros")
+        .with_columns(pl.col("Dia").replace(day_label_map))
+    )
+
+    # Heatmap Turno x Dia da semana
+    day_short_map = {
+        "DOMINGO": "Domingo",
+        "SEGUNDA-FEIRA": "Segunda",
+        "TERÇA-FEIRA": "Terça",
+        "QUARTA-FEIRA": "Quarta",
+        "QUINTA-FEIRA": "Quinta",
+        "SEXTA-FEIRA": "Sexta",
+        "SÁBADO": "Sábado",
+    }
+    hm_raw = (
+        filtered.with_columns(
+            pl.col("Turno").replace(shift_label_map).alias("Turno_Lbl"),
+            pl.col("Dia").replace(day_short_map).alias("Dia_Lbl"),
+        )
+        .group_by(["Turno_Lbl", "Dia_Lbl"])
+        .agg(pl.col("ID_VITIMA_NATUREZA_ANONIMIZADO").n_unique().alias("Registros"))
+    )
+    hm_lookup = {(r["Turno_Lbl"], r["Dia_Lbl"]): r["Registros"] for r in hm_raw.to_dicts()}
+    days_cols = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"]
+    shifts_order = ["Madrugada", "Manhã", "Tarde", "Noite"]
+    heatmap_df = pl.DataFrame(
+        {
+            "Turno": shifts_order,
+            **{d: [hm_lookup.get((s, d), 0) for s in shifts_order] for d in days_cols},
+        }
+    )
+
+    rel_filled_df = filtered.filter(pl.col("Vinculo") != "Não informado")
+    rel_fill_pct = round(rel_filled_df.height / n_rows * 100, 1)
+    rel_filled_n = rel_filled_df["ID_VITIMA_NATUREZA_ANONIMIZADO"].n_unique()
+    relationships_scaled = _group_unique(
+        rel_filled_df, "Vinculo", "ID_VITIMA_NATUREZA_ANONIMIZADO", "Registros", limit=10
+    )
+
+    def _build_muni_df(source_df: pl.DataFrame) -> pl.DataFrame:
+        raw = _group_unique(source_df, "Municipio", "ID_VITIMA_NATUREZA_ANONIMIZADO", "Registros")
+        rows = []
+        for r in raw.to_dicts():
+            m_name = r["Municipio"]
+            reg, lat, lon = MUNI_COORDS.get(m_name.upper(), ("Interior", -3.8, -62.5))
+            rows.append(
+                {
+                    "Municipio": m_name.title() if m_name != "NÃO INFORMADO" else "Não informado",
+                    "Regiao": reg,
+                    "Registros": r["Registros"],
+                    "Lat": lat,
+                    "Lon": lon,
+                }
+            )
+        return pl.DataFrame(rows) if rows else pl.DataFrame(
+            schema={"Municipio": pl.Utf8, "Regiao": pl.Utf8, "Registros": pl.Int64, "Lat": pl.Float64, "Lon": pl.Float64}
+        )
+
+    muni_filtered = _build_muni_df(filtered)
+    muni_map_scope = DF_RAW.filter(pl.col("ANO_INICIO_FATO").is_in(years) & pl.col("Mes").is_in(months))
+    if selected_natures:
+        muni_map_scope = muni_map_scope.filter(pl.col("Natureza").str.to_uppercase().is_in([n.strip().upper() for n in selected_natures if n and n.strip()]))
+    muni_map = _build_muni_df(muni_map_scope)
+
+    # Narrativa dinâmica calculada da base real
+    res_n = next((r["Registros"] for r in locations_scaled.to_dicts() if "RESID" in r["Local"].upper()), 0)
+    peak_day = weekdays_scaled.to_dicts()[0] if weekdays_scaled.height else {"Dia": "Sem registro", "Registros": 0}
+    age_18_44 = age_dict.get("18 a 29 anos", 0) + age_dict.get("30 a 44 anos", 0)
+    age_18_44_pct = (age_18_44 / max(total_women, 1)) * 100
+    age_0_17 = age_dict.get("0 a 11 anos", 0) + age_dict.get("12 a 17 anos", 0)
+
+    narrative_summary = (
+        f"Neste recorte, cada mulher aparece em média {ratio:.2f}x nas naturezas registradas "
+        f"({fmt_int(total_women)} mulheres únicas para {fmt_int(total_by_nature)} vínculos vítima-natureza). "
+        f"A residência concentra {fmt_int(res_n)} registros, com pico em {peak_day['Dia'].lower()} "
+        f"({fmt_int(peak_day['Registros'])}). A faixa de 18 a 44 anos soma {age_18_44_pct:.1f}% das vítimas, "
+        f"e {fmt_int(age_0_17)} casos envolvem meninas e adolescentes de 0 a 17 anos."
+    ).replace(".", ",", 1)
+
+    return ComputedSnapshot(
+        total_women=total_women,
+        total_by_nature=total_by_nature,
+        ratio_per_woman=ratio,
+        delta_pct_str=delta_pct_str,
+        delta_abs_str=delta_abs_str,
+        mun_count=mun_count,
+        narrative_summary=narrative_summary,
+        relationship_fill_pct=rel_fill_pct,
+        relationship_filled_n=rel_filled_n,
+        monthly_filtered=monthly_filtered,
+        years_comp=years_comp,
+        natures_filtered=natures_filtered,
+        age_scaled=age_scaled,
+        race_scaled=race_scaled,
+        marital_scaled=marital_scaled,
+        education_scaled=education_scaled,
+        profession_scaled=profession_scaled,
+        completeness_df=completeness_df,
+        locations_scaled=locations_scaled,
+        shifts_scaled=shifts_scaled,
+        weekdays_scaled=weekdays_scaled,
+        heatmap_df=heatmap_df,
+        relationships_scaled=relationships_scaled,
+        muni_filtered=muni_filtered,
+        muni_map=muni_map,
+        comparison=comparison,
+    )

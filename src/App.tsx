@@ -94,9 +94,10 @@ export function App() {
     : '';
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#0e2136]">
+    <div className={embeddedPanel ? 'flex h-screen flex-col overflow-hidden bg-[#0e2136]' : 'flex min-h-screen flex-col bg-[#0e2136]'}>
       <Navbar
         activeTab={activeTab}
+        hasEmbeddedPanel={Boolean(embeddedPanel)}
         onNavigate={handleNavigate}
         highContrast={highContrast}
         onToggleContrast={() => setHighContrast((prev) => !prev)}
@@ -109,9 +110,9 @@ export function App() {
         onLogout={handleLogout}
       />
 
-      <main className="flex-1">
+      <main className={embeddedPanel ? 'flex flex-1 min-h-0 flex-col' : 'flex-1'}>
         {embeddedPanel ? (
-          <section className="flex flex-col bg-[#f4f7fa]">
+          <section className="flex flex-1 min-h-0 flex-col bg-[#f4f7fa]">
             <div className="border-b border-slate-200 bg-white px-4 py-3 sm:px-6 lg:px-8">
               <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
@@ -141,7 +142,7 @@ export function App() {
             <iframe
               title={embeddedPanel.title}
               src={embedSrc}
-              className="h-[calc(100vh-128px)] min-h-[720px] w-full border-0 bg-[#f4f7fa]"
+              className="flex-1 min-h-0 w-full border-0 bg-[#f4f7fa]"
             />
           </section>
         ) : (
@@ -171,7 +172,8 @@ export function App() {
       />
 
       {/* Rodapé 3 colunas com Logo CIESP */}
-      <footer className="border-t border-white/10 bg-[#091625] text-slate-300">
+      {!embeddedPanel && (
+        <footer className="border-t border-white/10 bg-[#091625] text-slate-300">
         <div className="mx-auto grid max-w-7xl gap-8 px-4 py-12 sm:px-6 md:grid-cols-3 lg:px-8">
           <div>
             <div className="flex items-center gap-3">
@@ -270,6 +272,7 @@ export function App() {
           </div>
         </div>
       </footer>
+      )}
     </div>
   );
 }

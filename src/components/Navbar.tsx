@@ -1,4 +1,4 @@
-﻿import { Contrast, ExternalLink, Lock, LogOut, Menu, X } from 'lucide-react';
+import { ArrowLeft, Contrast, Lock, LogOut, Menu, X } from 'lucide-react';
 import { useState } from 'react';
 import type { InternalUser } from '../services/authApi';
 
@@ -14,6 +14,7 @@ export type ActiveTab =
 
 interface NavbarProps {
   activeTab: ActiveTab;
+  hasEmbeddedPanel: boolean;
   onNavigate: (tab: ActiveTab) => void;
   highContrast: boolean;
   onToggleContrast: () => void;
@@ -24,16 +25,9 @@ interface NavbarProps {
   onLogout: () => void;
 }
 
-const NAV_ITEMS: Array<{ id: ActiveTab; label: string }> = [
-  { id: 'inicio', label: 'Início' },
-  { id: 'paineis', label: 'Painéis' },
-  { id: 'consolidado', label: 'Consolidado' },
-  { id: 'dados', label: 'Dados e Anuários' },
-  { id: 'normas', label: 'Normas' },
-];
-
 export function Navbar({
   activeTab,
+  hasEmbeddedPanel,
   onNavigate,
   highContrast,
   onToggleContrast,
@@ -45,8 +39,8 @@ export function Navbar({
 }: NavbarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const handleSelect = (tab: ActiveTab) => {
-    onNavigate(tab);
+  const handleHome = () => {
+    onNavigate('inicio');
     setMobileOpen(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -54,64 +48,44 @@ export function Navbar({
   return (
     <header className="sticky top-0 z-50 border-b border-white/10 bg-[#0e2136]/95 backdrop-blur-md text-white">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-2.5 sm:px-6 lg:px-8">
-        {/* Marca com Brasão oficial da SSP-AM (sem dois logos lado a lado) */}
-        <button
-          type="button"
-          onClick={() => handleSelect('inicio')}
-          className="flex items-center gap-3 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#38bdf8] rounded-md"
-        >
-          <img
-            src="./logos/ssp-am.png"
-            alt="Brasão SSP-AM"
-            className="h-11 w-auto shrink-0 object-contain"
-          />
-          <span className="flex flex-col leading-tight">
-            <span className="font-display text-lg font-bold tracking-tight text-white">
-              DASP · SSP-AM
-            </span>
-            <span className="text-[13px] text-slate-300">
-              Segurança Pública em Dados
-            </span>
-          </span>
-        </button>
-
-        {/* Navegação Desktop em linha única */}
-        <nav
-          aria-label="Navegação principal"
-          className="hidden items-center gap-1 lg:flex"
-        >
-          {NAV_ITEMS.map((item) => {
-            const isActive = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleSelect(item.id)}
-                className={`interactive-btn rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap ${
-                  isActive
-                    ? 'bg-white/15 text-white'
-                    : 'text-slate-200 hover:bg-white/10 hover:text-white'
-                }`}
-              >
-                {item.label}
-              </button>
-            );
-          })}
-          <a
-            href={ARCGIS_GEOPORTAL_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="interactive-btn inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium text-slate-200 hover:bg-white/10 hover:text-white whitespace-nowrap"
+        {/* Marca oficial SSP-AM + Retorno ao Início quando em página interna */}
+        <div className="flex items-center gap-4">
+          <button
+            type="button"
+            onClick={handleHome}
+            className="flex items-center gap-3 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#38bdf8] rounded-md"
           >
-            Geoportal
-            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-          </a>
-        </nav>
+            <img
+              src="./logos/ssp-am.png"
+              alt="Brasão SSP-AM"
+              className="h-11 w-auto shrink-0 object-contain"
+            />
+            <span className="flex flex-col leading-tight">
+              <span className="font-display text-lg font-bold tracking-tight text-white">
+                DASP · SSP-AM
+              </span>
+              <span className="text-sm text-slate-300">
+                Segurança Pública em Dados
+              </span>
+            </span>
+          </button>
+
+          {(activeTab !== 'inicio' || hasEmbeddedPanel) && (
+            <button
+              type="button"
+              onClick={handleHome}
+              className="interactive-btn hidden items-center gap-1.5 rounded-full border border-white/20 bg-white/5 px-3.5 py-1.5 text-sm font-medium text-slate-100 hover:bg-white/15 sm:inline-flex"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              Início
+            </button>
+          )}
+        </div>
 
         {/* Ações e Acessibilidade */}
-        <div className="hidden items-center gap-2 lg:flex">
+        <div className="hidden items-center gap-3 lg:flex">
           <div
-            className="flex items-center rounded-full border border-white/15 bg-white/5 px-1.5 py-1 text-xs"
+            className="flex items-center rounded-full border border-white/15 bg-white/5 px-2 py-1 text-sm"
             role="group"
             aria-label="Controles de acessibilidade"
           >
@@ -138,10 +112,10 @@ export function Navbar({
               onClick={onToggleContrast}
               aria-pressed={highContrast}
               title="Alternar alto contraste"
-              className={`ml-1 flex items-center gap-1 rounded-full px-2 py-0.5 ${
-                  highContrast
-                    ? 'bg-white text-[#0e2136] font-semibold'
-                    : 'text-slate-200 hover:text-white'
+              className={`ml-1 flex items-center gap-1.5 rounded-full px-2.5 py-0.5 ${
+                highContrast
+                  ? 'bg-white text-[#0e2136] font-semibold'
+                  : 'text-slate-200 hover:text-white'
               }`}
             >
               <Contrast className="h-3.5 w-3.5" aria-hidden="true" />
@@ -191,38 +165,19 @@ export function Navbar({
       {/* Menu Mobile */}
       {mobileOpen && (
         <div className="border-t border-white/10 bg-[#16304b] px-4 py-4 lg:hidden">
-          <nav aria-label="Navegação mobile" className="flex flex-col gap-1">
-            {NAV_ITEMS.map((item) => {
-              const isActive = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => handleSelect(item.id)}
-                  className={`rounded-md px-3 py-2.5 text-left text-sm font-medium ${
-                    isActive
-                      ? 'bg-white/15 text-white'
-                      : 'text-slate-200 hover:bg-white/10'
-                  }`}
-                >
-                  {item.label}
-                </button>
-              );
-            })}
-            <a
-              href={ARCGIS_GEOPORTAL_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => setMobileOpen(false)}
-              className="inline-flex items-center justify-between rounded-md px-3 py-2.5 text-left text-sm font-medium text-slate-200 hover:bg-white/10"
-            >
-              <span>Geoportal</span>
-              <ExternalLink className="h-4 w-4" aria-hidden="true" />
-            </a>
-          </nav>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            {(activeTab !== 'inicio' || hasEmbeddedPanel) && (
+              <button
+                type="button"
+                onClick={handleHome}
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/20 px-3.5 py-1.5 text-sm font-medium text-white"
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                Início
+              </button>
+            )}
 
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-3">
-            <div className="flex items-center gap-2 text-xs">
+            <div className="flex items-center gap-2 text-sm">
               <button
                 type="button"
                 onClick={() => onChangeFontScale(-1)}
@@ -242,13 +197,14 @@ export function Navbar({
                 onClick={onToggleContrast}
                 className={`rounded border px-2.5 py-1 ${
                   highContrast
-                    ? 'border-[#38bdf8] bg-white text-[#072314] font-semibold'
+                    ? 'border-[#38bdf8] bg-white text-[#0e2136] font-semibold'
                     : 'border-white/20 text-slate-200'
                 }`}
               >
                 Contraste
               </button>
             </div>
+
             {internalUser ? (
               <button
                 type="button"
@@ -268,7 +224,7 @@ export function Navbar({
                   setMobileOpen(false);
                   onOpenLogin();
                 }}
-                className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-1.5 text-sm font-bold text-[#072314]"
+                className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-1.5 text-sm font-bold text-[#0e2136]"
               >
                 <Lock className="h-4 w-4" aria-hidden="true" />
                 Acesso Interno

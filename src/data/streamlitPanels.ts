@@ -28,8 +28,19 @@ const STREAMLIT_BASE = (
   import.meta.env.VITE_STREAMLIT_BASE_URL as string | undefined
 )?.replace(/\/$/, '');
 
-function buildStreamlitUrl(slug: string, localFallback: string): string {
-  return STREAMLIT_BASE ? `${STREAMLIT_BASE}/${slug}` : localFallback;
+function getRuntimeHost(): string {
+  return typeof window !== 'undefined' && window.location.hostname
+    ? window.location.hostname
+    : '127.0.0.1';
+}
+
+function buildStreamlitUrl(
+  slug: string,
+  port: number,
+  query = ''
+): string {
+  if (STREAMLIT_BASE) return `${STREAMLIT_BASE}/${slug}`;
+  return `http://${getRuntimeHost()}:${port}${query}`;
 }
 
 export const STREAMLIT_PANELS: StreamlitPanelLink[] = [
@@ -39,7 +50,15 @@ export const STREAMLIT_PANELS: StreamlitPanelLink[] = [
     description: 'Registros da Lei Maria da Penha, perfil das vítimas e série anual.',
     group: 'Indicadores criminais',
     iconKey: 'mulheres',
-    streamlitUrl: buildStreamlitUrl('violencia-mulher', 'http://127.0.0.1:8501'),
+    streamlitUrl: buildStreamlitUrl('violencia-mulher', 8501),
+  },
+  {
+    id: 'violencia-mulher-taipy',
+    title: 'Mulheres vítimas de violência · Versão Infográfico',
+    description: 'Painel e infográfico interativo com metodologia detalhada.',
+    group: 'Indicadores criminais',
+    iconKey: 'mulheres',
+    streamlitUrl: buildStreamlitUrl('violencia-mulher-taipy', 8505),
   },
   {
     id: 'criancas-adolescentes',
@@ -47,7 +66,7 @@ export const STREAMLIT_PANELS: StreamlitPanelLink[] = [
     description: 'Ocorrências contra vítimas de 0 a 17 anos, delegacias e bairros.',
     group: 'Indicadores criminais',
     iconKey: 'criancas',
-    streamlitUrl: buildStreamlitUrl('criancas-adolescentes', 'http://127.0.0.1:8502'),
+    streamlitUrl: buildStreamlitUrl('criancas-adolescentes', 8502),
   },
   {
     id: 'pessoa-idosa',
@@ -55,7 +74,7 @@ export const STREAMLIT_PANELS: StreamlitPanelLink[] = [
     description: 'Registros envolvendo vítimas com 60 anos ou mais no Amazonas.',
     group: 'Indicadores criminais',
     iconKey: 'idoso',
-    streamlitUrl: buildStreamlitUrl('pessoa-idosa', 'http://127.0.0.1:8503/?painel=idoso'),
+    streamlitUrl: buildStreamlitUrl('pessoa-idosa', 8503, '/?painel=idoso'),
   },
   {
     id: 'roubo-furto',
@@ -63,7 +82,7 @@ export const STREAMLIT_PANELS: StreamlitPanelLink[] = [
     description: 'Ocorrências patrimoniais, variações CIESP e série oficial de roubos.',
     group: 'Indicadores criminais',
     iconKey: 'roubo',
-    streamlitUrl: buildStreamlitUrl('roubo-furto', 'http://127.0.0.1:8503/?painel=roubo-furto'),
+    streamlitUrl: buildStreamlitUrl('roubo-furto', 8503, '/?painel=roubo-furto'),
   },
   {
     id: 'crimes-ambientais',
@@ -71,7 +90,7 @@ export const STREAMLIT_PANELS: StreamlitPanelLink[] = [
     description: 'Ocorrências da Lei nº 9.605/1998 por fauna, flora e poluição.',
     group: 'Indicadores criminais',
     iconKey: 'ambientais',
-    streamlitUrl: buildStreamlitUrl('crimes-ambientais', 'http://127.0.0.1:8503/?painel=ambientais'),
+    streamlitUrl: buildStreamlitUrl('crimes-ambientais', 8503, '/?painel=ambientais'),
   },
   {
     id: 'crimes-informaticos',
@@ -79,7 +98,7 @@ export const STREAMLIT_PANELS: StreamlitPanelLink[] = [
     description: 'Invasão de dispositivos, fraudes eletrônicas e furtos digitais.',
     group: 'Indicadores criminais',
     iconKey: 'informaticos',
-    streamlitUrl: buildStreamlitUrl('crimes-informaticos', 'http://127.0.0.1:8503/?painel=informaticos'),
+    streamlitUrl: buildStreamlitUrl('crimes-informaticos', 8503, '/?painel=informaticos'),
   },
   {
     id: 'ocorrencias-morte',
@@ -87,7 +106,7 @@ export const STREAMLIT_PANELS: StreamlitPanelLink[] = [
     description: 'Mortes violentas intencionais (MVI), homicídios e série mensal.',
     group: 'Indicadores criminais',
     iconKey: 'mortes',
-    streamlitUrl: buildStreamlitUrl('ocorrencias-morte', 'http://127.0.0.1:8503/?painel=mortes'),
+    streamlitUrl: buildStreamlitUrl('ocorrencias-morte', 8503, '/?painel=mortes'),
   },
   {
     id: 'apreensao-drogas',
@@ -95,7 +114,7 @@ export const STREAMLIT_PANELS: StreamlitPanelLink[] = [
     description: 'Quantitativo em quilogramas de entorpecentes apreendidos no estado.',
     group: 'Indicadores criminais',
     iconKey: 'drogas',
-    streamlitUrl: buildStreamlitUrl('apreensao-drogas', 'http://127.0.0.1:8503/?painel=drogas'),
+    streamlitUrl: buildStreamlitUrl('apreensao-drogas', 8503, '/?painel=drogas'),
   },
   {
     id: 'apreensao-armas',
@@ -103,7 +122,7 @@ export const STREAMLIT_PANELS: StreamlitPanelLink[] = [
     description: 'Armas de fogo e artesanais retiradas de circulação por mês.',
     group: 'Indicadores criminais',
     iconKey: 'armas',
-    streamlitUrl: buildStreamlitUrl('apreensao-armas', 'http://127.0.0.1:8503/?painel=armas'),
+    streamlitUrl: buildStreamlitUrl('apreensao-armas', 8503, '/?painel=armas'),
   },
   {
     id: 'prisoes-mandados',
@@ -111,7 +130,7 @@ export const STREAMLIT_PANELS: StreamlitPanelLink[] = [
     description: 'Série mensal de mandados de prisão cumpridos no Amazonas.',
     group: 'Indicadores criminais',
     iconKey: 'prisoes',
-    streamlitUrl: buildStreamlitUrl('prisoes-mandados', 'http://127.0.0.1:8503/?painel=prisoes'),
+    streamlitUrl: buildStreamlitUrl('prisoes-mandados', 8503, '/?painel=prisoes'),
   },
   {
     id: 'base-boletins',
@@ -119,7 +138,7 @@ export const STREAMLIT_PANELS: StreamlitPanelLink[] = [
     description: 'Volume estadual de boletins por tipicidade, natureza e município.',
     group: 'Consultas e gestão',
     iconKey: 'boletins',
-    streamlitUrl: buildStreamlitUrl('base-boletins', 'http://127.0.0.1:8503/?painel=boletins'),
+    streamlitUrl: buildStreamlitUrl('base-boletins', 8503, '/?painel=boletins'),
   },
   {
     id: 'ciclo-gestao-desempenho',

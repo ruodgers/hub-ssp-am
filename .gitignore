@@ -31,3 +31,5 @@ dist-ssr
 **/.venv/
 __pycache__/
 *.pyc
+**/__pycache__/
+paineis/mulheres_taipy/data/*.csv

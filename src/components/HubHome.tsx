@@ -2,7 +2,6 @@ import {
   ArrowRight,
   BarChart3,
   BookOpen,
-  Compass,
   Database,
   ExternalLink,
   FileSpreadsheet,
@@ -10,7 +9,6 @@ import {
   HelpCircle,
   Map as MapIcon,
   Search,
-  ShieldCheck,
   X,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -76,13 +74,6 @@ export function HubHome({ onNavigate, onOpenExternalPanel }: HubHomeProps) {
       action: () => onNavigate('dados'),
     },
     {
-      id: 'cgd',
-      title: 'Ciclo de Gestão para Desempenho',
-      description: 'Acompanhamento de metas por AISP.',
-      icon: Compass,
-      href: 'https://app.powerbi.com/view?r=eyJrIjoiYWQ1OTI2ODUtZjg2OS00NmJhLTgzMmUtNGI0ZjI3OGYxNWVlIiwidCI6Ijg1NDczOTk4LTFmODEtNDAxMS1iYzk3LTg3YWUwNGU2MTIwNCJ9',
-    },
-    {
       id: 'anuarios',
       title: 'Anuário 2026',
       description: 'Publicação oficial com análises e mapas estaduais.',
@@ -96,14 +87,17 @@ export function HubHome({ onNavigate, onOpenExternalPanel }: HubHomeProps) {
       icon: FileText,
       action: () => onNavigate('normas'),
     },
-    {
-      id: 'catalogo',
-      title: 'Catálogo de Classificação',
-      description: 'Dicionário oficial de indicadores criminais.',
-      icon: ShieldCheck,
-      href: 'https://www.ssp.am.gov.br/wp-content/uploads/2026/03/Catalogo_de_Classificacao_Criminal_Amazonas_2026.pdf',
-    },
   ];
+
+  const featuredPanels = useMemo(
+    () =>
+      STREAMLIT_PANELS.filter((p) =>
+        ['violencia-mulher', 'criancas-adolescentes', 'roubo-furto'].includes(
+          p.id
+        )
+      ),
+    []
+  );
 
   return (
     <div className="bg-[#0e2136] text-white">
@@ -196,13 +190,13 @@ export function HubHome({ onNavigate, onOpenExternalPanel }: HubHomeProps) {
         </div>
       </section>
 
-      {/* APLICAÇÕES E MATERIAIS (GRID 4x2) */}
+      {/* APLICAÇÕES E MATERIAIS (GRID 3x2 SEM DUPLICAÇÕES) */}
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
         <h2 className="text-center font-display text-3xl font-bold text-white">
           Aplicações e Materiais
         </h2>
 
-        <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {categories.map((cat) => {
             const Icon = cat.icon;
             const cardClasses =
@@ -268,64 +262,29 @@ export function HubHome({ onNavigate, onOpenExternalPanel }: HubHomeProps) {
           </h2>
 
           <div className="mt-10 grid gap-6 md:grid-cols-3">
-            <a
-              href={ARCGIS_GEOPORTAL_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="interactive-card flex h-full min-h-[192px] flex-col justify-between rounded-2xl border border-white/15 bg-[#16304b] p-6 text-left hover:border-[#38bdf8]"
-            >
-              <div>
-                <h3 className="font-display text-xl font-bold text-white">
-                  Galeria de Mapas
-                </h3>
-                <p className="mt-2 text-sm text-slate-200">
-                  Camadas territoriais, delegacias e AISPs do Amazonas.
-                </p>
-              </div>
-              <span className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-[#38bdf8]">
-                Abrir galeria
-                <ExternalLink className="h-4 w-4" aria-hidden="true" />
-              </span>
-            </a>
-
-            <button
-              type="button"
-              onClick={() => onNavigate('consolidado')}
-              className="interactive-card flex h-full min-h-[192px] flex-col justify-between rounded-2xl border border-white/15 bg-[#16304b] p-6 text-left hover:border-[#38bdf8]"
-            >
-              <div>
-                <h3 className="font-display text-xl font-bold text-white">
-                  Números Consolidados 2015–2025
-                </h3>
-                <p className="mt-2 text-sm text-slate-200">
-                  Séries históricas homologadas para consulta e download.
-                </p>
-              </div>
-              <span className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-[#38bdf8]">
-                Consultar série
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </span>
-            </button>
-
-            <a
-              href="https://anuarioamsegpub-geoseguranca.hub.arcgis.com/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="interactive-card flex h-full min-h-[192px] flex-col justify-between rounded-2xl border border-white/15 bg-[#16304b] p-6 text-left hover:border-[#38bdf8]"
-            >
-              <div>
-                <h3 className="font-display text-xl font-bold text-white">
-                  Anuário SSP-AM 2026
-                </h3>
-                <p className="mt-2 text-sm text-slate-200">
-                  Publicação oficial com análises, mapas e tabelas estaduais.
-                </p>
-              </div>
-              <span className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-[#38bdf8]">
-                Acessar anuário
-                <ExternalLink className="h-4 w-4" aria-hidden="true" />
-              </span>
-            </a>
+            {featuredPanels.map((panel) => (
+              <button
+                key={panel.id}
+                type="button"
+                onClick={() =>
+                  onOpenExternalPanel(panel.title, panel.streamlitUrl)
+                }
+                className="interactive-card flex h-full min-h-[192px] flex-col justify-between rounded-2xl border border-white/15 bg-[#16304b] p-6 text-left hover:border-[#38bdf8]"
+              >
+                <div>
+                  <h3 className="font-display text-xl font-bold text-white">
+                    {panel.title}
+                  </h3>
+                  <p className="mt-2 text-sm text-slate-200">
+                    {panel.description}
+                  </p>
+                </div>
+                <span className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-[#38bdf8]">
+                  Abrir painel
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </span>
+              </button>
+            ))}
           </div>
 
           <div className="mt-10 text-center">

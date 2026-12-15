@@ -1,0 +1,1451 @@
+(() => {
+  const PLUM = "#0e2136";
+  const ACCENT = "#1d4ed8";
+  const SLATE = "#94a3b8";
+  const INK = "#0f172a";
+  const GRID_LINE = "#cbd5e1";
+  const AXIS_LINE = "#64748b";
+
+  const EXTRA_KEYS = ["age", "race", "marital", "education", "profession", "location", "relationship", "shift", "weekday"];
+  const EXTRA_LABELS = {
+    muns: "Município",
+    natures: "Natureza",
+    age: "Faixa etária",
+    race: "Raça/cor",
+    marital: "Estado civil",
+    education: "Escolaridade",
+    profession: "Profissão",
+    location: "Local",
+    relationship: "Vínculo",
+    shift: "Turno",
+    weekday: "Dia",
+  };
+
+  const state = {
+    meta: null,
+    geojsonLoaded: false,
+    centroids: new Map(),
+    lastData: null,
+    years: ["2026"],
+    months: [],
+    muns: [],
+    natures: [],
+    age: [],
+    race: [],
+    marital: [],
+    education: [],
+    profession: [],
+    location: [],
+    relationship: [],
+    shift: [],
+    weekday: [],
+    charts: {},
+  };
+
+  const fmtInt = (n) => Number(n || 0).toLocaleString("pt-BR");
+  const fmtPct = (n) => `${Number(n || 0).toFixed(1).replace(".", ",")}%`;
+  const fmtAxis = (v) => fmtInt(v);
+
+  function buildQuery() {
+    const p = new URLSearchParams();
+    state.years.forEach((y) => p.append("years", y));
+    state.months.forEach((m) => p.append("months", m));
+    state.muns.forEach((m) => p.append("muns", m));
+    state.natures.forEach((n) => p.append("natures", n));
+    EXTRA_KEYS.forEach((k) => (state[k] || []).forEach((v) => p.append(k, v)));
+    return p.toString();
+  }
+
+  function renderActiveFiltersBar() {
+    const bar = document.getElementById("active-filters-bar");
+    if (!bar) return;
+    const keys = ["muns", "natures", ...EXTRA_KEYS];
+    const chips = [];
+    keys.forEach((k) => {
+      (state[k] || []).forEach((val) => {
+        chips.push(
+          `<button type="button" class="af-chip" data-af-key="${k}" data-af-val="${esc(val)}">${EXTRA_LABELS[k]}: ${esc(val)} ×</button>`
+        );
+      });
+    });
+    bar.innerHTML = chips.join("");
+    bar.querySelectorAll(".af-chip").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        toggleCrossFilter(btn.dataset.afKey, btn.dataset.afVal);
+      });
+    });
+  }
+
+  function renderOptions(containerId, items, key) {
+    const box = document.getElementById(containerId);
+    box.innerHTML = "";
+    items.forEach((item) => {
+      const label = document.createElement("label");
+      label.className = "opt-row";
+      label.dataset.label = item.toLowerCase();
+
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = state[key].includes(item);
+      cb.addEventListener("change", () => {
+        if (cb.checked) {
+          if (!state[key].includes(item)) state[key].push(item);
+        } else {
+          state[key] = state[key].filter((v) => v !== item);
+        }
+        updateSummaries();
+        loadSnapshot();
+      });
+
+      const span = document.createElement("span");
+      span.textContent = item;
+      label.append(cb, span);
+      box.appendChild(label);
+    });
+  }
+
+  function syncCheckboxes() {
+    const map = [
+      ["opts-years", "years"],
+      ["opts-months", "months"],
+      ["opts-muns", "muns"],
+      ["opts-natures", "natures"],
+    ];
+    map.forEach(([id, key]) => {
+      document.querySelectorAll(`#${id} input[type=checkbox]`).forEach((cb) => {
+        const txt = cb.nextElementSibling.textContent;
+        cb.checked = state[key].includes(txt);
+      });
+    });
+  }
+
+  function formatSummary(list, emptyText, allItems) {
+    if (!list.length) return emptyText;
+    if (allItems && list.length === allItems.length) return `Todos (${list.length})`;
+    if (list.length <= 2) return list.join(", ");
+    return `${list.length} selecionados (${list.slice(0, 2).join(", ")}…)`;
+  }
+
+  function updateSummaries() {
+    document.querySelector("#filter-years .multi-text").textContent = formatSummary(
+      state.years,
+      "2026",
+      state.meta.years
+    );
+    document.querySelector("#filter-months .multi-text").textContent = formatSummary(
+      state.months,
+      "JAN a NOV (padrão)",
+      state.meta.months
+    );
+    document.querySelector("#filter-muns .multi-text").textContent = formatSummary(
+      state.muns,
+      "Todos os municípios",
+      state.meta.municipalities
+    );
+    document.querySelector("#filter-natures .multi-text").textContent = formatSummary(
+      state.natures,
+      "Todas as naturezas",
+      state.meta.natures
+    );
+  }
+
+  function toggleCrossFilter(key, value) {
+    const target = String(value || "").trim();
+    if (!target) return;
+    const match = (state.meta[key] || []).find((item) => normMun(item) === normMun(target)) || target;
+
+    if (key === "years") {
+      if (state.years.length === 1 && state.years[0] === match) {
+        state.years = [...state.meta.default_years];
+      } else {
+        state.years = [match];
+      }
+    } else if (key === "months") {
+      if (state.months.length === 1 && state.months[0] === match) {
+        state.months = [...state.meta.default_months];
+      } else {
+        state.months = [match];
+      }
+    } else {
+      if (state[key].includes(match)) {
+        state[key] = state[key].filter((v) => v !== match);
+      } else {
+        state[key] = [...state[key], match];
+      }
+    }
+    syncCheckboxes();
+    updateSummaries();
+    renderActiveFiltersBar();
+    loadSnapshot();
+  }
+
+  function renderBars(containerId, rows, labelKey, valKey, pctBase = null, useAccent = false, isPctOnly = false, crossKey = null) {
+    const el = document.getElementById(containerId);
+    if (!rows || !rows.length) {
+      el.innerHTML = '<p class="panel-footnote">Sem registros para o recorte selecionado.</p>';
+      return;
+    }
+    const maxVal = Math.max(...rows.map((r) => Number(r[valKey] || 0)), 1);
+    const activeSet = crossKey ? new Set(state[crossKey].map(normMun)) : null;
+
+    el.innerHTML = rows
+      .map((r) => {
+        const val = Number(r[valKey] || 0);
+        const width = Math.max((val / maxVal) * 100, 1.5).toFixed(1);
+        const pctStr = isPctOnly
+          ? ""
+          : pctBase
+          ? `<small>${fmtPct((val / Math.max(pctBase, 1)) * 100)}</small>`
+          : r.Percentual_Vitimas !== undefined
+          ? `<small>${fmtPct(r.Percentual_Vitimas)}</small>`
+          : "";
+        const valLabel = isPctOnly ? fmtPct(val) : fmtInt(val);
+        const label = r[labelKey];
+        const isSel = activeSet && activeSet.has(normMun(label));
+        const cls = crossKey ? `barrow clickable${isSel ? " is-selected" : ""}` : "barrow";
+        const dataAttr = crossKey ? `data-cross-key="${crossKey}" data-cross-val="${String(label).replace(/"/g, "&quot;")}"` : "";
+        const warnCls = isPctOnly && val < 30 ? " warn" : "";
+        const targetMark = isPctOnly ? '<span class="barrow-target" style="left:80%" title="Meta de completude: 80%"></span>' : "";
+        return `
+          <div class="${cls}" ${dataAttr}>
+            <span class="barrow-label">${label}</span>
+            <div class="barrow-track">
+              <div class="barrow-fill ${useAccent ? "accent" : ""}${warnCls}" style="width:${width}%"></div>
+              ${targetMark}
+            </div>
+            <span class="barrow-val">${valLabel}${pctStr}</span>
+          </div>
+        `;
+      })
+      .join("");
+
+    if (crossKey) {
+      el.querySelectorAll(".barrow.clickable").forEach((row) => {
+        row.addEventListener("click", () => {
+          toggleCrossFilter(row.dataset.crossKey, row.dataset.crossVal);
+        });
+      });
+    }
+  }
+
+  function getChart(id) {
+    if (!state.charts[id]) {
+      const c = echarts.init(document.getElementById(id));
+      c.on("click", (params) => {
+        if (id === "chart-years" && params.name) {
+          toggleCrossFilter("years", params.name);
+        } else if (id === "chart-monthly" && params.name) {
+          const abbr = String(params.name).split("/")[0];
+          toggleCrossFilter("months", abbr);
+        } else if (id === "chart-shifts" && params.name) {
+          toggleCrossFilter("shift", params.name);
+        } else if (id === "chart-weekdays" && params.name) {
+          toggleCrossFilter("weekday", params.name);
+        } else if (id === "chart-map" && params.data?.municipio) {
+          toggleCrossFilter("muns", params.data.municipio);
+        } else if (id === "chart-heatmap" && Array.isArray(params.data?.value)) {
+          const days = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+          const shifts = ["Madrugada", "Manhã", "Tarde", "Noite"];
+          const d = days[params.data.value[0]];
+          const s = shifts[params.data.value[1]];
+          if (d && s) {
+            state.weekday = state.weekday.includes(d) ? [] : [d];
+            state.shift = state.shift.includes(s) ? [] : [s];
+            renderActiveFiltersBar();
+            loadSnapshot();
+          }
+        }
+      });
+      state.charts[id] = c;
+    }
+    return state.charts[id];
+  }
+
+  function renderMonthlyChart(rows) {
+    const chart = getChart("chart-monthly");
+    const labels = rows.map((r) => `${r.Mes}/${String(r.Ano).slice(-2)}`);
+    const values = rows.map((r) => r.Mulheres_Identificadas);
+
+    chart.setOption({
+      animationDuration: 300,
+      grid: { left: 48, right: 20, top: 24, bottom: 36, containLabel: true },
+      tooltip: {
+        trigger: "axis",
+        backgroundColor: PLUM,
+        borderColor: PLUM,
+        textStyle: { color: "#fff", fontFamily: "Inter, sans-serif" },
+        valueFormatter: (v) => fmtInt(v),
+      },
+      xAxis: {
+        type: "category",
+        data: labels,
+        axisLine: { lineStyle: { color: AXIS_LINE } },
+        axisLabel: { color: INK, fontSize: 12 },
+      },
+      yAxis: {
+        type: "value",
+        splitLine: { lineStyle: { color: GRID_LINE } },
+        axisLabel: { color: INK, fontSize: 12, formatter: fmtAxis },
+      },
+      series: [
+        {
+          name: "Mulheres identificadas",
+          type: "line",
+          smooth: 0.2,
+          symbolSize: 7,
+          data: values,
+          lineStyle: { color: ACCENT, width: 3 },
+          itemStyle: { color: PLUM },
+          areaStyle: { color: "rgba(91, 33, 182, 0.10)" },
+        },
+      ],
+    });
+  }
+
+  function renderYearsChart(rows) {
+    const chart = getChart("chart-years");
+    const selSet = new Set(state.years.map(String));
+    chart.setOption({
+      animationDuration: 300,
+      grid: { left: 48, right: 16, top: 34, bottom: 32, containLabel: true },
+      tooltip: {
+        trigger: "axis",
+        backgroundColor: PLUM,
+        textStyle: { color: "#fff" },
+        valueFormatter: (v) => fmtInt(v),
+      },
+      xAxis: {
+        type: "category",
+        data: rows.map((r) => String(r.Ano)),
+        axisLine: { lineStyle: { color: AXIS_LINE } },
+        axisLabel: { color: INK, fontSize: 12, fontWeight: 600 },
+      },
+      yAxis: {
+        type: "value",
+        splitLine: { lineStyle: { color: GRID_LINE } },
+        axisLabel: { color: INK, fontSize: 12, formatter: fmtAxis },
+      },
+      series: [
+        {
+          name: "Mulheres identificadas",
+          type: "bar",
+          barMaxWidth: 44,
+          data: rows.map((r) => ({
+            value: r.Mulheres_Identificadas,
+            itemStyle: {
+              color: selSet.has(String(r.Ano)) ? ACCENT : "#cbd5e1",
+              borderRadius: [6, 6, 0, 0],
+            },
+          })),
+          label: {
+            show: true,
+            position: "top",
+            color: INK,
+            fontWeight: 700,
+            formatter: (p) => fmtInt(p.value),
+          },
+        },
+      ],
+    });
+  }
+
+  function renderHeatmapChart(rows) {
+    const chart = getChart("chart-heatmap");
+    const days = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+    const shifts = ["Madrugada", "Manhã", "Tarde", "Noite"];
+    const data = [];
+    let maxVal = 1;
+    rows.forEach((r) => {
+      const sIdx = shifts.indexOf(r.Turno);
+      days.forEach((d, dIdx) => {
+        const val = Number(r[d] || 0);
+        if (val > maxVal) maxVal = val;
+        data.push([dIdx, sIdx, val]);
+      });
+    });
+
+    chart.setOption({
+      tooltip: {
+        position: "top",
+        backgroundColor: PLUM,
+        textStyle: { color: "#fff" },
+        formatter: (p) => `${shifts[p.value[1]]} · ${days[p.value[0]]}: <b>${fmtInt(p.value[2])}</b>`,
+      },
+      grid: { top: 16, bottom: 48, left: 90, right: 24 },
+      xAxis: {
+        type: "category",
+        data: days,
+        axisLine: { lineStyle: { color: AXIS_LINE } },
+        axisLabel: { color: INK, fontWeight: 600 },
+      },
+      yAxis: {
+        type: "category",
+        data: shifts,
+        axisLine: { lineStyle: { color: AXIS_LINE } },
+        axisLabel: { color: INK, fontWeight: 600 },
+      },
+      visualMap: {
+        min: 0,
+        max: maxVal,
+        calculable: false,
+        orient: "horizontal",
+        left: "center",
+        bottom: 0,
+        inRange: { color: ["#fef3c7", "#f59e0b", "#991b1b"] },
+        textStyle: { color: INK },
+      },
+      series: [
+        {
+          type: "heatmap",
+          data: data.map((item) => ({
+            value: item,
+            label: {
+              show: true,
+              formatter: fmtInt(item[2]),
+              color: item[2] >= maxVal * 0.78 ? "#ffffff" : INK,
+              fontWeight: 700,
+            },
+          })),
+        },
+      ],
+    });
+  }
+
+  function normMun(s) {
+    return String(s || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toUpperCase()
+      .trim();
+  }
+
+  function computeGeoCentroids(geojson) {
+    (geojson.features || []).forEach((f) => {
+      const name = f.properties?.name;
+      const geom = f.geometry;
+      if (!name || !geom) return;
+      const ring =
+        geom.type === "Polygon"
+          ? geom.coordinates[0]
+          : geom.type === "MultiPolygon"
+          ? geom.coordinates.reduce((best, poly) => (poly[0].length > best.length ? poly[0] : best), [])
+          : [];
+      if (!ring.length) return;
+      let sx = 0, sy = 0;
+      ring.forEach(([x, y]) => {
+        sx += x;
+        sy += y;
+      });
+      state.centroids.set(normMun(name), [sx / ring.length, sy / ring.length]);
+    });
+  }
+
+  function renderMapChart(rows) {
+    const dom = document.getElementById("chart-map");
+    if (!dom || dom.offsetParent === null) return;
+    if (!state.geojsonLoaded) return;
+    const chart = getChart("chart-map");
+    const maxVal = Math.max(...rows.map((r) => r.Registros), 1);
+    const activeMuns = new Set(state.muns.map(normMun));
+
+    const bubbleData = rows
+      .filter((r) => r.Registros > 0)
+      .map((r) => {
+        const c = state.centroids.get(normMun(r.Municipio)) || [r.Lon, r.Lat];
+        const isSel = activeMuns.size > 0 && activeMuns.has(normMun(r.Municipio));
+        return {
+          name: r.Municipio,
+          municipio: r.Municipio,
+          regiao: r.Regiao,
+          value: [c[0], c[1], r.Registros],
+          itemStyle: {
+            color: isSel ? "#b91c1c" : ACCENT,
+            opacity: activeMuns.size === 0 || isSel ? 0.85 : 0.35,
+            borderColor: PLUM,
+            borderWidth: isSel ? 2 : 1,
+          },
+        };
+      });
+
+    chart.setOption({
+      tooltip: {
+        trigger: "item",
+        backgroundColor: PLUM,
+        textStyle: { color: "#fff" },
+        formatter: (p) => {
+          const val = p.data?.value?.[2] ?? p.value ?? 0;
+          const reg = p.data?.regiao || "Amazonas";
+          return `<b>${p.name}</b> (${reg})<br/>Registros: <b>${fmtInt(val)}</b><br/><small>Clique para filtrar</small>`;
+        },
+      },
+      geo: {
+        map: "amazonas",
+        roam: true,
+        aspectScale: 1,
+        layoutCenter: ["50%", "50%"],
+        layoutSize: "92%",
+        itemStyle: {
+          areaColor: "#ffffff",
+          borderColor: "#cbd5e1",
+          borderWidth: 1,
+        },
+        emphasis: {
+          disabled: true,
+        },
+      },
+      series: [
+        {
+          name: "Agregação municipal",
+          type: "scatter",
+          coordinateSystem: "geo",
+          data: bubbleData,
+          symbolSize: (val) => Math.max(10, Math.sqrt(val[2] / maxVal) * 44),
+          label: {
+            show: true,
+            position: "top",
+            color: INK,
+            fontSize: 11,
+            fontWeight: 700,
+            formatter: (p) => (p.data.value[2] >= maxVal * 0.03 ? p.name : ""),
+          },
+        },
+      ],
+    }, true);
+    chart.resize();
+  }
+
+  const CONS_NATURES = [
+    "Ameaça",
+    "Injúria",
+    "Lesão corporal",
+    "Perseguição",
+    "Perseguição (Stalking)",
+    "Descumprimento MP",
+  ];
+
+  function renderConsolidatedChart(rows, selectedYear = "2025", natKey = "Total de registros") {
+    const dom = document.getElementById("chart-consolidated");
+    if (!dom || dom.offsetParent === null) return;
+    const chart = getChart("chart-consolidated");
+    const sorted = [...rows].sort((a, b) => Number(a.Ano) - Number(b.Ano));
+    const years = sorted.map((r) => String(r.Ano));
+    const totals = sorted.map((r) => Number(r[natKey] || 0));
+
+    chart.setOption({
+      grid: { left: 52, right: 20, top: 34, bottom: 36, containLabel: true },
+      tooltip: {
+        trigger: "axis",
+        backgroundColor: PLUM,
+        textStyle: { color: "#fff" },
+        valueFormatter: (v) => fmtInt(v),
+      },
+      xAxis: {
+        type: "category",
+        data: years,
+        axisLine: { lineStyle: { color: AXIS_LINE } },
+        axisLabel: { color: INK, fontWeight: 600 },
+      },
+      yAxis: {
+        type: "value",
+        splitLine: { lineStyle: { color: GRID_LINE } },
+        axisLabel: { color: INK, formatter: fmtAxis },
+      },
+      series: [
+        {
+          name: natKey,
+          type: "bar",
+          barMaxWidth: 56,
+          data: totals.map((v, i) => ({
+            value: v,
+            itemStyle: { color: years[i] === String(selectedYear) ? ACCENT : PLUM, borderRadius: [6, 6, 0, 0] },
+          })),
+          label: {
+            show: true,
+            position: "top",
+            color: INK,
+            fontWeight: 700,
+            formatter: (p) => fmtInt(p.value),
+          },
+        },
+      ],
+    }, true);
+    chart.resize();
+  }
+
+  function renderTables(muns, consolidated) {
+    const tbMuni = document.querySelector("#table-muni tbody");
+    tbMuni.innerHTML = muns
+      .map(
+        (r) =>
+          `<tr><td>${r.Municipio}</td><td>${r.Regiao}</td><td class="num">${fmtInt(r.Registros)}</td></tr>`
+      )
+      .join("");
+
+    const sortedCons = [...consolidated].sort((a, b) => Number(b.Ano) - Number(a.Ano));
+    const tbCons = document.querySelector("#table-consolidated tbody");
+    tbCons.innerHTML = sortedCons
+      .map(
+        (r) =>
+          `<tr data-year="${r.Ano}"><td>${r.Ano}</td>${CONS_NATURES.map(
+            (n) => `<td class="num">${fmtInt(r[n])}</td>`
+          ).join("")}<td class="num"><strong>${fmtInt(r["Total de registros"])}</strong></td></tr>`
+      )
+      .join("");
+  }
+
+  function renderConsolidatedSummary(rows) {
+    state.consolidatedRows = rows;
+    const natSel = document.getElementById("cons-nature");
+    if (natSel && natSel.options.length <= 1) {
+      CONS_NATURES.forEach((n) => {
+        const opt = document.createElement("option");
+        opt.value = n;
+        opt.textContent = n;
+        natSel.appendChild(opt);
+      });
+    }
+    updateConsolidatedView();
+  }
+
+  function updateConsolidatedView() {
+    const rows = state.consolidatedRows || [];
+    if (!rows.length) return;
+    const year = document.getElementById("cons-year").value || "2025";
+    const nat = document.getElementById("cons-nature").value || "__ALL__";
+    const natKey = nat === "__ALL__" ? "Total de registros" : nat;
+    const prevYear = String(Number(year) - 1);
+
+    const curRow = rows.find((r) => String(r.Ano) === String(year));
+    const prevRow = rows.find((r) => String(r.Ano) === prevYear);
+    const totalCur = curRow ? Number(curRow[natKey] || 0) : 0;
+    const totalPrev = prevRow ? Number(prevRow[natKey] || 0) : 0;
+
+    document.getElementById("cons-label-year").textContent =
+      nat === "__ALL__" ? `Total em ${year}` : `${nat} em ${year}`;
+    document.getElementById("cons-2025").textContent = fmtInt(totalCur);
+
+    if (prevRow && totalPrev > 0) {
+      const diff = totalCur - totalPrev;
+      const pct = (diff / totalPrev) * 100;
+      const sign = diff >= 0 ? "+" : "";
+      document.getElementById("cons-label-delta").textContent = `Variação ${year} vs ${prevYear}`;
+      document.getElementById("cons-delta").textContent = `${sign}${pct.toFixed(1).replace(".", ",")}%`;
+      document.getElementById("cons-delta-note").textContent = `De ${fmtInt(totalPrev)} para ${fmtInt(totalCur)}`;
+    } else {
+      document.getElementById("cons-label-delta").textContent = "Variação anual";
+      document.getElementById("cons-delta").textContent = "—";
+      document.getElementById("cons-delta-note").textContent = "Primeiro ano completo da base (2022).";
+    }
+
+    renderConsolidatedChart(rows, year, natKey);
+    renderTimeline(rows, year);
+    document.getElementById("cons-bars-title").textContent = `Composição por natureza em ${year}`;
+    const consBarRows = CONS_NATURES.map((n) => ({
+      Natureza: n,
+      Registros: curRow ? Number(curRow[n] || 0) : 0,
+    })).sort((a, b) => b.Registros - a.Registros);
+    const totalYearAll = curRow ? Number(curRow["Total de registros"] || 1) : 1;
+    renderBars("bars-consolidated", consBarRows, "Natureza", "Registros", totalYearAll, false);
+
+    document.querySelectorAll("#table-consolidated tbody tr").forEach((tr) => {
+      tr.classList.toggle("row-selected", tr.dataset.year === String(year));
+    });
+  }
+
+  function renderColumnAreaChart(id, labels, values, activeList) {
+    const dom = document.getElementById(id);
+    if (!dom || dom.offsetParent === null) return;
+    const chart = getChart(id);
+    const activeSet = new Set((activeList || []).map(normMun));
+
+    chart.setOption({
+      animationDuration: 300,
+      grid: { left: 60, right: 20, top: 34, bottom: 36, containLabel: true },
+      tooltip: {
+        trigger: "axis",
+        backgroundColor: PLUM,
+        textStyle: { color: "#fff" },
+        valueFormatter: (v) => fmtInt(v),
+      },
+      xAxis: {
+        type: "category",
+        boundaryGap: true,
+        data: labels,
+        axisLine: { lineStyle: { color: AXIS_LINE } },
+        axisLabel: { color: INK, fontSize: 12, fontWeight: 600, interval: 0 },
+      },
+      yAxis: {
+        type: "value",
+        splitLine: { lineStyle: { color: GRID_LINE } },
+        axisLabel: { color: INK, fontSize: 12, formatter: fmtAxis },
+      },
+      series: [
+        {
+          name: "Vítimas por natureza",
+          type: "line",
+          smooth: 0.25,
+          symbolSize: 9,
+          data: values.map((v, i) => ({
+            value: v,
+            itemStyle: {
+              color: activeSet.size === 0 || activeSet.has(normMun(labels[i])) ? ACCENT : "#64748b",
+            },
+          })),
+          lineStyle: { color: PLUM, width: 3 },
+          areaStyle: { color: "rgba(14, 33, 54, 0.14)" },
+          label: {
+            show: true,
+            position: "top",
+            color: INK,
+            fontWeight: 700,
+            formatter: (p) => fmtInt(p.value),
+          },
+        },
+      ],
+    }, true);
+    chart.resize();
+  }
+
+  function renderShiftsChart(rows) {
+    const order = ["Madrugada", "Manhã", "Tarde", "Noite"];
+    const map = new Map((rows || []).map((r) => [r.Turno, Number(r.Registros || 0)]));
+    renderColumnAreaChart(
+      "chart-shifts",
+      order,
+      order.map((k) => map.get(k) || 0),
+      state.shift
+    );
+  }
+
+  function renderWeekdaysChart(rows) {
+    const order = [
+      { raw: "Domingo", label: "Domingo" },
+      { raw: "Segunda-feira", label: "Segunda" },
+      { raw: "Terça-feira", label: "Terça" },
+      { raw: "Quarta-feira", label: "Quarta" },
+      { raw: "Quinta-feira", label: "Quinta" },
+      { raw: "Sexta-feira", label: "Sexta" },
+      { raw: "Sábado", label: "Sábado" },
+    ];
+    const map = new Map((rows || []).map((r) => [r.Dia, Number(r.Registros || 0)]));
+    renderColumnAreaChart(
+      "chart-weekdays",
+      order.map((o) => o.label),
+      order.map((o) => map.get(o.raw) || 0),
+      state.weekday
+    );
+  }
+
+  function renderVisibleCharts() {
+    const data = state.lastData;
+    if (!data) return;
+    requestAnimationFrame(() => {
+      if (document.getElementById("mode-consolidated").classList.contains("active")) {
+        updateConsolidatedView();
+      } else {
+        if (document.getElementById("tab-overview").classList.contains("active")) {
+          renderMonthlyChart(data.monthly);
+          renderYearsChart(data.years);
+          state.charts["chart-monthly"]?.resize();
+          state.charts["chart-years"]?.resize();
+        }
+        if (document.getElementById("tab-dynamics").classList.contains("active")) {
+          renderHeatmapChart(data.heatmap);
+          renderShiftsChart(data.shifts);
+          renderWeekdaysChart(data.weekdays);
+          state.charts["chart-heatmap"]?.resize();
+          state.charts["chart-shifts"]?.resize();
+          state.charts["chart-weekdays"]?.resize();
+        }
+        if (document.getElementById("tab-territory").classList.contains("active")) {
+          renderMapChart(data.municipalities_map || data.municipalities);
+          state.charts["chart-map"]?.resize();
+        }
+      }
+    });
+  }
+
+  /* ---------- Infográficos (ponte narrativa) ---------- */
+  const igState = {
+    flowStep: 0,
+    anatomyStep: 0,
+    timelineYear: null,
+    profileStep: 0,
+    dynamicsStep: 0,
+    territoryStep: 0,
+    methodStep: 0,
+  };
+  const IG_MONTHS = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"];
+
+  const esc = (s) =>
+    String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  const titleCase = (s) => {
+    const t = String(s || "").trim();
+    if (!t) return "—";
+    return t.charAt(0).toUpperCase() + t.slice(1).toLowerCase();
+  };
+
+  // cls: "bad" (aumento de vítimas), "good" (redução) ou "neutral"
+  function deltaInfo(cur, prev, worseIfUp = true) {
+    if (!prev) return { txt: "—", abs: "—", cls: "neutral", diff: 0 };
+    const diff = cur - prev;
+    const pct = (diff / prev) * 100;
+    const sign = diff > 0 ? "+" : diff < 0 ? "−" : "";
+    let cls = "neutral";
+    if (diff !== 0 && worseIfUp !== null) cls = (diff > 0) === worseIfUp ? "bad" : "good";
+    return {
+      txt: `${sign}${Math.abs(pct).toFixed(1).replace(".", ",")}%`,
+      abs: `${sign}${fmtInt(Math.abs(diff))}`,
+      cls,
+      diff,
+    };
+  }
+
+  function monthsLabel(list) {
+    const idx = (list || []).map((m) => IG_MONTHS.indexOf(m)).filter((i) => i >= 0).sort((a, b) => a - b);
+    if (!idx.length) return "Sem meses";
+    const consecutive = idx.every((v, i) => i === 0 || v === idx[i - 1] + 1);
+    if (consecutive && idx.length > 1) {
+      return `${IG_MONTHS[idx[0]].toLowerCase()} a ${IG_MONTHS[idx[idx.length - 1]].toLowerCase()}`;
+    }
+    return idx.map((i) => IG_MONTHS[i].toLowerCase()).join(", ");
+  }
+
+  function renderInfographics(data) {
+    renderFlow(data.kpis);
+    renderAnatomy(data);
+    renderProfileInfographic(data);
+    renderDynamicsInfographic(data);
+    renderTerritoryInfographic(data);
+    renderMethodInfographic();
+  }
+
+  function renderProfileInfographic(data) {
+    const box = document.getElementById("ig-profile-cards");
+    const detail = document.getElementById("ig-profile-detail");
+    if (!box) return;
+    const k = data.kpis;
+    const informed = (arr, key) => (arr || []).filter((r) => !/n[aã]o informado/i.test(String(r[key] || "")));
+    const pctOf = (n, base) => fmtPct(base ? (n / base) * 100 : 0);
+
+    const ageTop = [...informed(data.age, "Faixa")].sort((a, b) => b.Vitimas - a.Vitimas)[0];
+    const minors = (data.age || [])
+      .filter((r) => r.Faixa === "0 a 11 anos" || r.Faixa === "12 a 17 anos")
+      .reduce((s, r) => s + Number(r.Vitimas || 0), 0);
+    const raceTop = informed(data.race, "Raca")[0];
+    const compList = (data.completeness || []).filter((r) => !/vínculo/i.test(r.Campo));
+    const avgComp = compList.length
+      ? compList.reduce((s, r) => s + Number(r.Preenchimento_Pct || 0), 0) / compList.length
+      : 0;
+
+    const cards = [
+      {
+        kicker: "Faixa dominante",
+        value: ageTop ? ageTop.Faixa : "—",
+        sub: ageTop ? `${fmtInt(ageTop.Vitimas)} · ${pctOf(ageTop.Vitimas, k.total_women)}` : "—",
+        detail: ageTop
+          ? `<strong>Faixa etária predominante.</strong> ${esc(ageTop.Faixa)} concentra ${fmtInt(ageTop.Vitimas)} mulheres únicas (${pctOf(ageTop.Vitimas, k.total_women)} do recorte).`
+          : "Sem dados para o recorte.",
+      },
+      {
+        kicker: "Meninas (0–17 anos)",
+        value: fmtInt(minors),
+        sub: `${pctOf(minors, k.total_women)} das vítimas`,
+        detail: `<strong>Proteção infantojuvenil.</strong> ${fmtInt(minors)} vítimas têm entre 0 e 17 anos (${pctOf(minors, k.total_women)}). A Lei Maria da Penha aplica-se a todas as idades.`,
+      },
+      {
+        kicker: "Raça / cor mais registrada",
+        value: raceTop ? titleCase(raceTop.Raca) : "—",
+        sub: raceTop ? `${fmtInt(raceTop.Vitimas)} · ${pctOf(raceTop.Vitimas, k.total_women)}` : "—",
+        detail: raceTop
+          ? `<strong>Perfil racial informado.</strong> ${esc(titleCase(raceTop.Raca))} soma ${fmtInt(raceTop.Vitimas)} vítimas (${pctOf(raceTop.Vitimas, k.total_women)}) no registro mais recente.`
+          : "Sem dados para o recorte.",
+      },
+      {
+        kicker: "Completude média",
+        value: fmtPct(avgComp),
+        sub: "nos campos demográficos",
+        detail: `<strong>Qualidade do preenchimento.</strong> Média de ${fmtPct(avgComp)} de preenchimento válido nos campos de faixa etária, raça/cor, estado civil, escolaridade e profissão.`,
+      },
+    ];
+
+    box.innerHTML = cards
+      .map((c, i) => {
+        const on = i === igState.profileStep;
+        return `
+          <button type="button" class="ig-marker${on ? " is-active" : ""}" data-step="${i}" aria-pressed="${on}">
+            <span class="ig-marker-num">${i + 1}</span>
+            <span class="ig-marker-body">
+              <span class="ig-marker-kicker">${c.kicker}</span>
+              <span class="ig-marker-value">${esc(c.value)}</span>
+              <span class="ig-marker-sub">${c.sub}</span>
+            </span>
+          </button>`;
+      })
+      .join("");
+    detail.innerHTML = cards[igState.profileStep].detail;
+    box.querySelectorAll(".ig-marker").forEach((b) =>
+      b.addEventListener("click", () => {
+        igState.profileStep = Number(b.dataset.step);
+        renderProfileInfographic(data);
+      })
+    );
+  }
+
+  function renderDynamicsInfographic(data) {
+    const box = document.getElementById("ig-dynamics-cards");
+    const detail = document.getElementById("ig-dynamics-detail");
+    if (!box) return;
+    const base = data.kpis.total_by_nature || 1;
+    const shiftsOrder = [
+      { key: "Madrugada", hours: "00h00 a 05h59" },
+      { key: "Manhã", hours: "06h00 a 11h59" },
+      { key: "Tarde", hours: "12h00 a 17h59" },
+      { key: "Noite", hours: "18h00 a 23h59" },
+    ];
+    const lookup = new Map((data.shifts || []).map((s) => [s.Turno, Number(s.Registros || 0)]));
+    const cards = shiftsOrder.map((s) => {
+      const val = lookup.get(s.key) || 0;
+      const pctNum = (val / base) * 100;
+      return {
+        kicker: s.hours,
+        value: s.key,
+        pctNum,
+        sub: `${fmtInt(val)} · ${fmtPct(pctNum)}`,
+        detail: `<strong>Turno ${s.key.toLowerCase()} (${s.hours}).</strong> Concentra ${fmtInt(val)} vítimas por natureza (${fmtPct(pctNum)} do total no recorte).`,
+      };
+    });
+
+    box.innerHTML = cards
+      .map((c, i) => {
+        const on = i === igState.dynamicsStep;
+        return `
+          <button type="button" class="ig-marker${on ? " is-active" : ""}" data-step="${i}" aria-pressed="${on}">
+            <span class="ig-marker-num">${i + 1}</span>
+            <span class="ig-marker-body">
+              <span class="ig-marker-kicker">${c.kicker}</span>
+              <span class="ig-marker-value">${c.value}</span>
+              <span class="ig-marker-sub">${c.sub}</span>
+              <span class="ig-meter-track"><span class="ig-meter-fill" style="width:${c.pctNum.toFixed(1)}%"></span></span>
+            </span>
+          </button>`;
+      })
+      .join("");
+    detail.innerHTML = cards[igState.dynamicsStep].detail;
+    box.querySelectorAll(".ig-marker").forEach((b) =>
+      b.addEventListener("click", () => {
+        igState.dynamicsStep = Number(b.dataset.step);
+        renderDynamicsInfographic(data);
+      })
+    );
+  }
+
+  function renderTerritoryInfographic(data) {
+    const box = document.getElementById("ig-territory-cards");
+    const detail = document.getElementById("ig-territory-detail");
+    if (!box) return;
+    const muns = data.municipalities || [];
+    const manaus = muns.find((m) => normMun(m.Municipio) === "MANAUS");
+    const manausN = manaus ? Number(manaus.Registros || 0) : 0;
+    const interiorList = muns.filter((m) => normMun(m.Municipio) !== "MANAUS");
+    const interiorN = interiorList.reduce((s, m) => s + Number(m.Registros || 0), 0);
+    const total = Math.max(manausN + interiorN, 1);
+    const topInt = interiorList[0];
+
+    const cards = [
+      {
+        label: "Manaus (Capital)",
+        value: fmtInt(manausN),
+        pctNum: (manausN / total) * 100,
+        sub: `${fmtPct((manausN / total) * 100)} dos registros no recorte`,
+        detail: `<strong>Capital do estado.</strong> Manaus concentra ${fmtInt(manausN)} vítimas por natureza (${fmtPct((manausN / total) * 100)} do total selecionado), segundo o local do fato registrado no boletim.`,
+      },
+      {
+        label: `Interior (${interiorList.length} municípios)`,
+        value: fmtInt(interiorN),
+        pctNum: (interiorN / total) * 100,
+        sub: `${fmtPct((interiorN / total) * 100)} dos registros no recorte`,
+        detail: `<strong>Municípios do interior.</strong> Somam ${fmtInt(interiorN)} registros (${fmtPct((interiorN / total) * 100)}).${topInt ? ` Destaque para ${esc(topInt.Municipio)} (${fmtInt(topInt.Registros)}).` : ""}`,
+      },
+    ];
+
+    box.innerHTML = cards
+      .map((c, i) => {
+        const on = i === igState.territoryStep;
+        return `
+          <button type="button" class="ig-step${on ? " is-active" : ""}" data-step="${i}" aria-pressed="${on}">
+            <span class="ig-step-num">${c.label}</span>
+            <span class="ig-step-value">${c.value}</span>
+            <span class="ig-step-label">${c.sub}</span>
+            <span class="ig-meter-track"><span class="ig-meter-fill" style="width:${c.pctNum.toFixed(1)}%"></span></span>
+          </button>`;
+      })
+      .join("");
+    detail.innerHTML = cards[igState.territoryStep].detail;
+    box.querySelectorAll(".ig-step").forEach((b) =>
+      b.addEventListener("click", () => {
+        igState.territoryStep = Number(b.dataset.step);
+        renderTerritoryInfographic(data);
+      })
+    );
+  }
+
+  function renderMethodInfographic() {
+    const box = document.getElementById("ig-method-cards");
+    const detail = document.getElementById("ig-method-detail");
+    if (!box) return;
+    const steps = [
+      {
+        kicker: "Etapa 1",
+        value: "Registro PPE",
+        sub: "Boletim de ocorrência",
+        detail: "<strong>Origem dos registros.</strong> Os dados partem dos boletins de ocorrência registrados nas delegacias do Amazonas via Sinesp PPE.",
+      },
+      {
+        kicker: "Etapa 2",
+        value: "Filtros legais",
+        sub: "LMP · Consumados",
+        detail: "<strong>Seleção rigorosa.</strong> Considera apenas vítimas do sexo feminino, marcação explícita da Lei Maria da Penha e fatos consumados (excluindo mortes violentas criminosas).",
+      },
+      {
+        kicker: "Etapa 3",
+        value: "Deduplicação",
+        sub: "Vítima vs Natureza",
+        detail: "<strong>Duas unidades de contagem.</strong> Separa o identificador único da mulher (ID da vítima) do vínculo vítima-natureza.",
+      },
+      {
+        kicker: "Etapa 4",
+        value: "LGPD",
+        sub: "Base anonimizada",
+        detail: "<strong>Proteção de dados pessoais.</strong> Códigos anonimizados sem nomes, documentos, relatos, endereços exatos ou números de boletim.",
+      },
+    ];
+
+    box.innerHTML = steps
+      .map((s, i) => {
+        const on = i === igState.methodStep;
+        return `
+          <button type="button" class="ig-marker${on ? " is-active" : ""}" data-step="${i}" aria-pressed="${on}">
+            <span class="ig-marker-num">${i + 1}</span>
+            <span class="ig-marker-body">
+              <span class="ig-marker-kicker">${s.kicker}</span>
+              <span class="ig-marker-value">${s.value}</span>
+              <span class="ig-marker-sub">${s.sub}</span>
+            </span>
+          </button>`;
+      })
+      .join("");
+    detail.innerHTML = steps[igState.methodStep].detail;
+    box.querySelectorAll(".ig-marker").forEach((b) =>
+      b.addEventListener("click", () => {
+        igState.methodStep = Number(b.dataset.step);
+        renderMethodInfographic();
+      })
+    );
+  }
+
+  function renderFlow(k) {
+    const box = document.getElementById("ig-flow");
+    const detail = document.getElementById("ig-flow-detail");
+    if (!box) return;
+    const ratio = String(Number(k.ratio_per_woman || 0).toFixed(2)).replace(".", ",");
+    const steps = [
+      {
+        value: fmtInt(k.total_women),
+        label: "mulheres únicas",
+        title: "Mulheres identificadas",
+        detail:
+          "Cada mulher conta uma única vez no recorte, mesmo que tenha sido vítima de mais de uma natureza, em meses diferentes ou em mais de um município. É o número principal do painel.",
+      },
+      {
+        value: ratio,
+        label: "naturezas por mulher, em média",
+        title: "Acúmulo de naturezas",
+        detail:
+          "Uma mesma mulher pode ter registros de ameaça, injúria e lesão corporal no mesmo período. Esta média mostra quantas naturezas diferentes cada mulher acumulou no recorte.",
+      },
+      {
+        value: fmtInt(k.total_by_nature),
+        label: "vínculos vítima-natureza",
+        title: "Vítimas por natureza",
+        detail:
+          "É a base dos gráficos por natureza, local, dia e turno: a mulher conta uma vez em cada natureza em que foi vítima. Por isso, somar naturezas, meses ou municípios dá mais que o total de mulheres.",
+      },
+    ];
+    box.innerHTML = steps
+      .map((s, i) => {
+        const on = i === igState.flowStep;
+        return `
+          <button type="button" class="ig-step${on ? " is-active" : ""}" data-step="${i}" aria-pressed="${on}">
+            <span class="ig-step-num">Etapa ${i + 1}</span>
+            <span class="ig-step-value">${s.value}</span>
+            <span class="ig-step-label">${s.label}</span>
+          </button>`;
+      })
+      .join("");
+    const cur = steps[igState.flowStep];
+    detail.innerHTML = `<strong>${cur.title}.</strong> ${cur.detail}`;
+    box.querySelectorAll(".ig-step").forEach((b) =>
+      b.addEventListener("click", () => {
+        igState.flowStep = Number(b.dataset.step);
+        renderFlow(k);
+      })
+    );
+  }
+
+  function renderComparison(c) {
+    const box = document.getElementById("ig-compare");
+    const title = document.getElementById("ig-compare-title");
+    const note = document.getElementById("ig-compare-note");
+    if (!box) return;
+    if (!c || !c.current || !c.previous) {
+      title.textContent = "Comparação com o ano anterior";
+      box.innerHTML = '<p class="ig-empty">Sem ano anterior comparável no recorte. Selecione 2023 ou um ano posterior.</p>';
+      note.textContent = "A comparação usa sempre os mesmos meses nos dois anos.";
+      return;
+    }
+    const cur = c.current;
+    const prev = c.previous;
+    title.textContent = `${cur.year} vs ${prev.year}`;
+    const rows = [
+      ["Mulheres identificadas", prev.women, cur.women, true],
+      ["Vítimas por natureza", prev.by_nature, cur.by_nature, true],
+      ["Municípios com registros", prev.muns, cur.muns, null],
+    ];
+    const head = `<div class="ig-ch">Indicador</div><div class="ig-ch num">${prev.year}</div><div class="ig-ch num">${cur.year}</div><div class="ig-ch num">Variação</div>`;
+    const body = rows
+      .map(([label, p, cu, worse]) => {
+        const d = deltaInfo(cu, p, worse);
+        return `<div>${label}</div><div class="num">${fmtInt(p)}</div><div class="num ig-cur">${fmtInt(cu)}</div><div class="num ig-delta ${d.cls}">${d.txt}</div>`;
+      })
+      .join("");
+    const topList = (arr) =>
+      arr && arr.length
+        ? `<ol>${arr.map((t) => `<li><span>${esc(titleCase(t.Natureza))}</span><span class="ig-muted">${fmtInt(t.n)}</span></li>`).join("")}</ol>`
+        : '<p class="ig-empty">Sem registros.</p>';
+    box.innerHTML = `
+      <div class="ig-compare-table">${head}${body}</div>
+      <div class="ig-top">
+        <div><h3>Principais naturezas · ${prev.year}</h3>${topList(prev.top_natures)}</div>
+        <div><h3>Principais naturezas · ${cur.year}</h3>${topList(cur.top_natures)}</div>
+      </div>`;
+    note.textContent = `Mesmos meses nos dois anos: ${monthsLabel(c.months)}. Vermelho indica aumento de vítimas.`;
+  }
+
+  function renderAnatomy(data) {
+    const box = document.getElementById("ig-anatomy");
+    const detail = document.getElementById("ig-anatomy-detail");
+    if (!box) return;
+    const k = data.kpis;
+    const informed = (arr, key) => (arr || []).filter((r) => !/n[aã]o informado/i.test(String(r[key] || "")));
+    const pctOf = (n, base) => fmtPct(base ? (n / base) * 100 : 0);
+
+    const loc = informed(data.locations, "Local")[0];
+    let peak = null;
+    (data.heatmap || []).forEach((r) => {
+      Object.keys(r).forEach((d) => {
+        if (d === "Turno") return;
+        const v = Number(r[d] || 0);
+        if (!peak || v > peak.v) peak = { turno: r.Turno, dia: d, v };
+      });
+    });
+    const day = (data.weekdays || [])[0];
+    const ageTop = [...informed(data.age, "Faixa")].sort((a, b) => b.Vitimas - a.Vitimas)[0];
+    const minors = (data.age || [])
+      .filter((r) => r.Faixa === "0 a 11 anos" || r.Faixa === "12 a 17 anos")
+      .reduce((s, r) => s + Number(r.Vitimas || 0), 0);
+    const rel = informed(data.relationships, "Vinculo")[0];
+    const relTotal = Number(k.relationship_filled_n || 0);
+    const empty = "Sem registros para os filtros selecionados.";
+
+    const markers = [
+      {
+        kicker: "Onde",
+        value: loc ? titleCase(loc.Local) : "—",
+        sub: loc ? `${fmtInt(loc.Registros)} · ${pctOf(loc.Registros, k.total_by_nature)}` : "—",
+        detail: loc
+          ? `<strong>Local predominante.</strong> ${esc(titleCase(loc.Local))} concentra ${fmtInt(loc.Registros)} registros, ${pctOf(loc.Registros, k.total_by_nature)} das vítimas por natureza do recorte. O local é o informado no boletim, não o endereço da vítima.`
+          : empty,
+      },
+      {
+        kicker: "Quando",
+        value: peak ? `${peak.dia} · ${peak.turno}` : "—",
+        sub: peak ? `${fmtInt(peak.v)} registros no pico` : "—",
+        detail: peak
+          ? `<strong>Dia e turno de pico.</strong> A combinação com mais registros é ${esc(peak.dia).toLowerCase()} no turno da ${esc(peak.turno).toLowerCase()}, com ${fmtInt(peak.v)} registros.${day ? ` Considerando o dia inteiro, ${esc(day.Dia).toLowerCase()} lidera com ${fmtInt(day.Registros)}.` : ""}`
+          : empty,
+      },
+      {
+        kicker: "Quem",
+        value: ageTop ? ageTop.Faixa : "—",
+        sub: ageTop ? `${fmtInt(ageTop.Vitimas)} · ${pctOf(ageTop.Vitimas, k.total_women)}` : "—",
+        detail: ageTop
+          ? `<strong>Faixa etária mais frequente.</strong> ${esc(ageTop.Faixa)} reúne ${fmtInt(ageTop.Vitimas)} mulheres, ${pctOf(ageTop.Vitimas, k.total_women)} do total. ${fmtInt(minors)} vítimas têm de 0 a 17 anos (${pctOf(minors, k.total_women)}): a Lei Maria da Penha vale para todas as idades.`
+          : empty,
+      },
+      {
+        kicker: "Entre quem",
+        value: rel ? titleCase(rel.Vinculo) : "—",
+        sub: rel ? `${fmtInt(rel.Registros)} · ${pctOf(rel.Registros, relTotal)} dos informados` : "—",
+        detail: rel
+          ? `<strong>Vínculo mais informado.</strong> ${esc(titleCase(rel.Vinculo))} aparece em ${fmtInt(rel.Registros)} registros, ${pctOf(rel.Registros, relTotal)} dos vínculos preenchidos. Atenção: o campo só está preenchido em ${fmtPct(k.relationship_fill_pct)} dos registros, então esta leitura vale apenas para a parte informada.`
+          : empty,
+      },
+    ];
+
+    box.innerHTML = markers
+      .map((m, i) => {
+        const on = i === igState.anatomyStep;
+        return `
+          <button type="button" class="ig-marker${on ? " is-active" : ""}" data-step="${i}" aria-pressed="${on}">
+            <span class="ig-marker-num">${i + 1}</span>
+            <span class="ig-marker-body">
+              <span class="ig-marker-kicker">${m.kicker}</span>
+              <span class="ig-marker-value">${esc(m.value)}</span>
+              <span class="ig-marker-sub">${m.sub}</span>
+            </span>
+          </button>`;
+      })
+      .join("");
+    detail.innerHTML = markers[igState.anatomyStep].detail;
+    box.querySelectorAll(".ig-marker").forEach((b) =>
+      b.addEventListener("click", () => {
+        igState.anatomyStep = Number(b.dataset.step);
+        renderAnatomy(data);
+      })
+    );
+  }
+
+  function renderTimeline(rows, selectedYear) {
+    const box = document.getElementById("ig-timeline");
+    const detail = document.getElementById("ig-timeline-detail");
+    if (!box) return;
+    const sorted = [...rows].sort((a, b) => Number(a.Ano) - Number(b.Ano));
+    const nodes = sorted.map((r, i) => ({
+      year: String(r.Ano),
+      total: Number(r["Total de registros"] || 0),
+      prev: i > 0 ? Number(sorted[i - 1]["Total de registros"] || 0) : null,
+      partial: false,
+    }));
+    const p = state.partialYear;
+    if (p && p.total) {
+      nodes.push({ year: String(p.year), total: p.total, prev: p.prev_same_months, partial: true, months: p.months_label });
+    }
+    const activeYear = String(igState.timelineYear || selectedYear);
+
+    box.innerHTML = nodes
+      .map((n) => {
+        const d = n.prev ? deltaInfo(n.total, n.prev, true) : null;
+        const on = n.year === activeYear;
+        const deltaTxt = d ? `${d.txt} vs ${Number(n.year) - 1}` : "início da série";
+        return `
+          <li>
+            <button type="button" class="ig-tl-node${on ? " is-active" : ""}${n.partial ? " is-partial" : ""}" data-year="${n.year}" data-partial="${n.partial}" aria-pressed="${on}">
+              <span class="ig-tl-dot" aria-hidden="true"></span>
+              <span class="ig-tl-year">${n.year}</span>
+              <span class="ig-tl-value">${fmtInt(n.total)}</span>
+              <span class="ig-tl-delta ${d ? d.cls : "neutral"}">${deltaTxt}</span>
+              ${n.partial ? `<span class="ig-tl-tag">parcial · ${n.months}</span>` : ""}
+            </button>
+          </li>`;
+      })
+      .join("");
+
+    const sel = nodes.find((n) => n.year === activeYear) || nodes[nodes.length - 1];
+    if (sel) {
+      const d = sel.prev ? deltaInfo(sel.total, sel.prev, true) : null;
+      const prevYear = Number(sel.year) - 1;
+      if (sel.partial) {
+        detail.innerHTML = `<strong>${sel.year} (parcial, ${sel.months}).</strong> ${fmtInt(sel.total)} vítimas por natureza. Nos mesmos meses de ${prevYear} foram ${fmtInt(sel.prev)}, variação de ${d.txt} (${d.abs}). Não compare este valor com o total anual de ${prevYear}.`;
+      } else if (d) {
+        detail.innerHTML = `<strong>${sel.year}.</strong> ${fmtInt(sel.total)} vítimas por natureza no ano completo, ${d.txt} em relação a ${prevYear} (${d.abs}).`;
+      } else {
+        detail.innerHTML = `<strong>${sel.year}.</strong> ${fmtInt(sel.total)} vítimas por natureza. Primeiro ano completo da base, sem ano anterior para comparar.`;
+      }
+    }
+
+    box.querySelectorAll(".ig-tl-node").forEach((b) =>
+      b.addEventListener("click", () => {
+        if (b.dataset.partial === "true") {
+          igState.timelineYear = b.dataset.year;
+          renderTimeline(rows, selectedYear);
+        } else {
+          igState.timelineYear = null;
+          document.getElementById("cons-year").value = b.dataset.year;
+          updateConsolidatedView();
+        }
+      })
+    );
+  }
+
+  async function loadSnapshot() {
+    const shell = document.getElementById("page-shell");
+    shell.classList.add("is-loading");
+    try {
+      const res = await fetch(`/api/snapshot?${buildQuery()}`);
+      const data = await res.json();
+      state.lastData = data;
+      state.partialYear = data.partial_year;
+      const k = data.kpis;
+
+      document.getElementById("kpi-women").textContent = fmtInt(k.total_women);
+      document.getElementById("kpi-nature").textContent = fmtInt(k.total_by_nature);
+      document.getElementById("kpi-ratio-note").textContent =
+        `Indicador complementar (média de ${String(k.ratio_per_woman.toFixed(2)).replace(".", ",")} naturezas por mulher).`;
+
+      const deltaEl = document.getElementById("kpi-delta");
+      const deltaShort = String(k.delta_pct_str || "—").replace(/\s*vs\s*\d{4}/i, "").trim();
+      deltaEl.textContent = deltaShort || "—";
+      deltaEl.classList.remove("stat-alert", "stat-ok");
+      if (deltaShort.startsWith("+")) deltaEl.classList.add("stat-alert");
+      else if (deltaShort.startsWith("-")) deltaEl.classList.add("stat-ok");
+
+      document.getElementById("kpi-delta-note").textContent = k.delta_abs_str;
+      document.getElementById("kpi-mun").textContent = fmtInt(k.mun_count);
+
+      renderInfographics(data);
+      document.getElementById("rel-footnote").textContent =
+        `O campo de vínculo possui preenchimento em ${fmtPct(k.relationship_fill_pct)} dos registros (${fmtInt(k.relationship_filled_n)} vínculos informados). O gráfico exibe apenas os vínculos preenchidos.`;
+
+      renderMonthlyChart(data.monthly);
+      renderYearsChart(data.years);
+      renderBars("bars-natures", data.natures, "Natureza", "Registros", k.total_women, false, false, "natures");
+
+      renderBars("bars-age", data.age, "Faixa", "Vitimas", k.total_women, false, false, "age");
+      renderBars("bars-race", data.race, "Raca", "Vitimas", k.total_women, true, false, "race");
+      renderBars("bars-marital", data.marital, "Estado_Civil", "Vitimas", k.total_women, false, false, "marital");
+      renderBars("bars-education", data.education, "Escolaridade", "Vitimas", k.total_women, true, false, "education");
+      renderBars("bars-profession", data.profession, "Profissao", "Vitimas", k.total_women, false, false, "profession");
+      renderBars("bars-completeness", data.completeness, "Campo", "Preenchimento_Pct", null, true, true);
+
+      renderHeatmapChart(data.heatmap);
+      renderBars("bars-locations", data.locations, "Local", "Registros", k.total_by_nature, false, false, "location");
+      renderBars("bars-relationships", data.relationships, "Vinculo", "Registros", k.relationship_filled_n || 1, true, false, "relationship");
+      renderShiftsChart(data.shifts);
+      renderWeekdaysChart(data.weekdays);
+
+      renderMapChart(data.municipalities_map || data.municipalities);
+      renderBars("bars-muni-top", (data.municipalities_map || data.municipalities).slice(0, 12), "Municipio", "Registros", k.total_by_nature, false, false, "muns");
+
+      renderTables(data.municipalities, data.consolidated);
+      renderConsolidatedSummary(data.consolidated);
+      renderVisibleCharts();
+    } finally {
+      shell.classList.remove("is-loading");
+    }
+  }
+
+  function setupInteractions() {
+    // Fechar outros dropdowns ao abrir um ou clicar fora
+    document.addEventListener("click", (e) => {
+      document.querySelectorAll("details.multi[open]").forEach((det) => {
+        if (!det.contains(e.target)) det.open = false;
+      });
+    });
+
+    document.querySelectorAll("[data-search]").forEach((input) => {
+      input.addEventListener("input", () => {
+        const q = input.value.trim().toLowerCase();
+        const targetId = input.dataset.search === "muns" ? "opts-muns" : "opts-natures";
+        document.querySelectorAll(`#${targetId} .opt-row`).forEach((row) => {
+          row.style.display = row.dataset.label.includes(q) ? "flex" : "none";
+        });
+      });
+    });
+
+    document.querySelectorAll("[data-clear]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const key = btn.dataset.clear;
+        state[key] = key === "years" ? ["2026"] : [];
+        syncCheckboxes();
+        updateSummaries();
+        loadSnapshot();
+      });
+    });
+
+    document.querySelectorAll("[data-all]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const key = btn.dataset.all;
+        state[key] = [...state.meta[key]];
+        syncCheckboxes();
+        updateSummaries();
+        loadSnapshot();
+      });
+    });
+
+    document.getElementById("btn-reset").addEventListener("click", () => {
+      state.years = [...state.meta.default_years];
+      state.months = [...state.meta.default_months];
+      state.muns = [];
+      state.natures = [];
+      EXTRA_KEYS.forEach((k) => { state[k] = []; });
+      syncCheckboxes();
+      updateSummaries();
+      renderActiveFiltersBar();
+      loadSnapshot();
+    });
+
+    document.getElementById("cons-year").addEventListener("change", () => {
+      igState.timelineYear = null;
+      updateConsolidatedView();
+    });
+    document.getElementById("cons-nature").addEventListener("change", updateConsolidatedView);
+
+    document.querySelectorAll(".mode-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".mode-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".mode-panel").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById(`mode-${btn.dataset.mode}`).classList.add("active");
+        renderVisibleCharts();
+      });
+    });
+
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById(`tab-${btn.dataset.tab}`).classList.add("active");
+        renderVisibleCharts();
+      });
+    });
+
+    document.getElementById("btn-export-muni").addEventListener("click", () => {
+      window.location.href = `/api/export/municipalities.csv?${buildQuery()}`;
+    });
+
+    document.getElementById("btn-export-consolidated").addEventListener("click", () => {
+      window.location.href = "/api/export/consolidated.csv";
+    });
+
+    window.addEventListener("resize", () => {
+      Object.values(state.charts).forEach((c) => c.resize());
+    });
+  }
+
+  async function init() {
+    const [metaRes, geoRes] = await Promise.all([fetch("/api/meta"), fetch("/api/geojson")]);
+    state.meta = await metaRes.json();
+    if (geoRes.ok) {
+      const geojson = await geoRes.json();
+      echarts.registerMap("amazonas", geojson);
+      computeGeoCentroids(geojson);
+      state.geojsonLoaded = true;
+    }
+    state.years = [...state.meta.default_years];
+    state.months = [...state.meta.default_months];
+
+    renderOptions("opts-years", state.meta.years, "years");
+    renderOptions("opts-months", state.meta.months, "months");
+    renderOptions("opts-muns", state.meta.municipalities, "muns");
+    renderOptions("opts-natures", state.meta.natures, "natures");
+
+    updateSummaries();
+    setupInteractions();
+    await loadSnapshot();
+  }
+
+  init();
+})();
