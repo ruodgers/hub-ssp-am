@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/style.css?v=22" />
+  <link rel="stylesheet" href="/static/style.css?v=23" />
   <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
 </head>
 <body>
@@ -369,10 +369,21 @@
         </article>
         <div class="charts-grid-ratio">
           <article class="panel-card ig-card">
-            <h2>Distribuição territorial por macrorregião</h2>
-            <div class="ig-regions" id="ig-regions"></div>
+            <h2>Mapa e distribuição territorial do Amazonas</h2>
+            <div class="am-svg-wrap" id="am-svg-wrap">
+              <svg id="am-svg-map" class="am-svg-map" viewBox="0 0 800 520" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Mapa vetorial dos 62 municípios do Amazonas"></svg>
+              <div id="am-svg-tooltip" class="am-svg-tooltip" hidden></div>
+            </div>
+            <div class="am-svg-legend">
+              <span><i class="am-leg-swatch" style="background:#f1f5f9;border:1px solid #cbd5e1"></i> Sem registros</span>
+              <span><i class="am-leg-swatch" style="background:#bfdbfe"></i> Menor volume</span>
+              <span><i class="am-leg-swatch" style="background:#1d4ed8"></i> Volume intermediário</span>
+              <span><i class="am-leg-swatch" style="background:#0e2136"></i> Maior volume</span>
+              <span><i class="am-leg-dot"></i> Sede municipal</span>
+            </div>
+            <div class="ig-regions am-regions-strip" id="ig-regions"></div>
             <div class="ig-detail" id="ig-regions-detail" aria-live="polite"></div>
-            <p class="panel-footnote">Município do fato registrado no boletim de ocorrência.</p>
+            <p class="panel-footnote">Município do fato registrado no boletim de ocorrência. Passe o mouse sobre o mapa ou clique em um município para filtrar.</p>
           </article>
           <article class="panel-card">
             <h2>Municípios com mais registros</h2>
@@ -463,6 +474,6 @@
     </footer>
   </main>
 
-  <script src="/static/app.js?v=22"></script>
+  <script src="/static/app.js?v=23"></script>
 </body>
 </html>

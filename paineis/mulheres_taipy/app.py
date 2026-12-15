@@ -44,6 +44,11 @@ def index() -> FileResponse:
     return FileResponse(STATIC_DIR / "index.html")
 
 
+@app.get("/api/geojson")
+def get_geojson() -> FileResponse:
+    return FileResponse(BASE_DIR / "data" / "amazonas_municipios.geojson", media_type="application/json")
+
+
 @app.get("/api/meta")
 def get_meta() -> dict:
     return {

@@ -23,6 +23,7 @@
 
   const state = {
     meta: null,
+    projectedGeo: [],
     lastData: null,
     years: ["2026"],
     months: [],
@@ -417,28 +418,183 @@
       .trim();
   }
 
-  function computeGeoCentroids(geojson) {
-    (geojson.features || []).forEach((f) => {
-      const name = f.properties?.name;
-      const geom = f.geometry;
-      if (!name || !geom) return;
-      const ring =
+  function prepareAmazonasSvg(geojson) {
+    const features = geojson?.features || [];
+    if (!features.length) return;
+
+    let minLon = Infinity, maxLon = -Infinity, minLat = Infinity, maxLat = -Infinity;
+    const parsed = features.map((f) => {
+      const geom = f.geometry || {};
+      const rings =
         geom.type === "Polygon"
-          ? geom.coordinates[0]
+          ? geom.coordinates
           : geom.type === "MultiPolygon"
-          ? geom.coordinates.reduce((best, poly) => (poly[0].length > best.length ? poly[0] : best), [])
+          ? geom.coordinates.flat()
           : [];
-      if (!ring.length) return;
-      let sx = 0, sy = 0;
-      ring.forEach(([x, y]) => {
-        sx += x;
-        sy += y;
+      let largest = rings[0] || [];
+      rings.forEach((ring) => {
+        if (ring.length > largest.length) largest = ring;
+        ring.forEach(([lon, lat]) => {
+          if (lon < minLon) minLon = lon;
+          if (lon > maxLon) maxLon = lon;
+          if (lat < minLat) minLat = lat;
+          if (lat > maxLat) maxLat = lat;
+        });
       });
-      state.centroids.set(normMun(name), [sx / ring.length, sy / ring.length]);
+      return {
+        name: f.properties?.name || "",
+        codarea: String(f.properties?.codarea || ""),
+        rings,
+        largest,
+      };
+    });
+
+    const midLatCos = Math.cos((((minLat + maxLat) / 2) * Math.PI) / 180);
+    const geoW = (maxLon - minLon) * midLatCos || 1;
+    const geoH = maxLat - minLat || 1;
+    const vbW = 800;
+    const vbH = 520;
+    const pad = 20;
+    const scale = Math.min((vbW - pad * 2) / geoW, (vbH - pad * 2) / geoH);
+    const offsetX = (vbW - geoW * scale) / 2;
+    const offsetY = (vbH - geoH * scale) / 2;
+
+    const project = (lon, lat) => [
+      offsetX + (lon - minLon) * midLatCos * scale,
+      offsetY + (maxLat - lat) * scale,
+    ];
+
+    state.projectedGeo = parsed.map((item) => {
+      const d = item.rings
+        .map((ring) =>
+          ring
+            .map(([lon, lat], i) => {
+              const [x, y] = project(lon, lat);
+              return `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
+            })
+            .join("") + "Z"
+        )
+        .join(" ");
+
+      const isManaus = item.codarea === "1302603" || normMun(item.name) === "MANAUS";
+      let seatLon = -60.0217;
+      let seatLat = -3.119;
+      if (!isManaus && item.largest.length) {
+        let sx = 0, sy = 0;
+        item.largest.forEach(([lon, lat]) => {
+          sx += lon;
+          sy += lat;
+        });
+        seatLon = sx / item.largest.length;
+        seatLat = sy / item.largest.length;
+      }
+      const [seatX, seatY] = project(seatLon, seatLat);
+      return {
+        name: item.name,
+        key: normMun(item.name),
+        path: d,
+        seatX: Number(seatX.toFixed(1)),
+        seatY: Number(seatY.toFixed(1)),
+        isManaus,
+      };
+    });
+  }
+
+  function renderAmazonasSvgMap(rows) {
+    const svg = document.getElementById("am-svg-map");
+    const wrap = document.getElementById("am-svg-wrap");
+    const tip = document.getElementById("am-svg-tooltip");
+    if (!svg || !wrap || !state.projectedGeo.length) return;
+
+    const byKey = new Map();
+    let grandTotal = 0;
+    let maxVal = 0;
+    (rows || []).forEach((r) => {
+      const k = normMun(r.Municipio);
+      const val = Number(r.Registros || 0);
+      grandTotal += val;
+      if (val > maxVal) maxVal = val;
+      byKey.set(k, r);
+    });
+    const maxLog = Math.max(Math.log1p(maxVal), 1);
+    const activeMuns = new Set(state.muns.map(normMun));
+
+    const fillFor = (val, isSel) => {
+      if (isSel) return "#dc2626";
+      if (!val || val <= 0) return "#f1f5f9";
+      const ratio = Math.log1p(val) / maxLog;
+      if (ratio >= 0.85) return "#0e2136";
+      if (ratio >= 0.65) return "#1e3a8a";
+      if (ratio >= 0.45) return "#1d4ed8";
+      if (ratio >= 0.25) return "#60a5fa";
+      return "#bfdbfe";
+    };
+
+    const polysHtml = state.projectedGeo
+      .map((g) => {
+        const rec = byKey.get(g.key);
+        const val = rec ? Number(rec.Registros || 0) : 0;
+        const isSel = activeMuns.size > 0 && activeMuns.has(g.key);
+        const fill = fillFor(val, isSel);
+        const opacity = activeMuns.size === 0 || isSel ? 1 : 0.45;
+        return `<path class="am-mun-poly${isSel ? " is-selected" : ""}" data-key="${esc(g.key)}" data-mun="${esc(rec ? rec.Municipio : g.name)}" d="${g.path}" fill="${fill}" fill-opacity="${opacity}"></path>`;
+      })
+      .join("");
+
+    const seatsHtml = state.projectedGeo
+      .map((g) => {
+        const rec = byKey.get(g.key);
+        const val = rec ? Number(rec.Registros || 0) : 0;
+        if (val <= 0 && !g.isManaus) return "";
+        const isSel = activeMuns.size > 0 && activeMuns.has(g.key);
+        const r = g.isManaus
+          ? 5.5
+          : Math.max(2.5, Math.min(5.5, 2.2 + (Math.log1p(val) / maxLog) * 3.2));
+        const dotFill = isSel ? "#b91c1c" : g.isManaus ? "#f59e0b" : "#0f172a";
+        return `<circle class="am-mun-seat" data-key="${esc(g.key)}" data-mun="${esc(rec ? rec.Municipio : g.name)}" cx="${g.seatX}" cy="${g.seatY}" r="${r.toFixed(1)}" fill="${dotFill}" stroke="#ffffff" stroke-width="1.2"></circle>`;
+      })
+      .join("");
+
+    svg.innerHTML = `<g class="am-polys">${polysHtml}</g><g class="am-seats">${seatsHtml}</g>`;
+
+    const showTip = (el, ev) => {
+      const key = el.dataset.key;
+      const rec = byKey.get(key);
+      const munLabel = rec ? rec.Municipio : el.dataset.mun;
+      const regLabel = rec?.Regiao ? ` (${rec.Regiao})` : "";
+      const val = rec ? Number(rec.Registros || 0) : 0;
+      const pct = grandTotal > 0 ? (val / grandTotal) * 100 : 0;
+      tip.innerHTML = `<strong>${esc(munLabel)}</strong>${esc(regLabel)}<br/>Registros: <strong>${fmtInt(val)}</strong> (${fmtPct(pct)})`;
+      tip.hidden = false;
+
+      const rect = wrap.getBoundingClientRect();
+      const x = Math.min(Math.max(ev.clientX - rect.left + 12, 8), rect.width - 190);
+      const y = Math.min(Math.max(ev.clientY - rect.top - 42, 8), rect.height - 52);
+      tip.style.left = `${x}px`;
+      tip.style.top = `${y}px`;
+
+      svg.querySelectorAll(".am-mun-poly.is-hovered").forEach((p) => p.classList.remove("is-hovered"));
+      const poly = svg.querySelector(`.am-mun-poly[data-key="${CSS.escape(key)}"]`);
+      if (poly) poly.classList.add("is-hovered");
+    };
+
+    const hideTip = () => {
+      tip.hidden = true;
+      svg.querySelectorAll(".am-mun-poly.is-hovered").forEach((p) => p.classList.remove("is-hovered"));
+    };
+
+    svg.querySelectorAll("[data-mun]").forEach((el) => {
+      el.addEventListener("mousemove", (ev) => showTip(el, ev));
+      el.addEventListener("mouseleave", hideTip);
+      el.addEventListener("click", () => {
+        const rec = byKey.get(el.dataset.key);
+        toggleCrossFilter("muns", rec ? rec.Municipio : el.dataset.mun);
+      });
     });
   }
 
   function renderRegionInfographic(rows) {
+    renderAmazonasSvgMap(rows);
     const host = document.getElementById("ig-regions");
     const detail = document.getElementById("ig-regions-detail");
     if (!host || !detail) return;
@@ -1437,8 +1593,12 @@
   }
 
   async function init() {
-    const metaRes = await fetch("/api/meta");
+    const [metaRes, geoRes] = await Promise.all([fetch("/api/meta"), fetch("/api/geojson")]);
     state.meta = await metaRes.json();
+    if (geoRes.ok) {
+      const geojson = await geoRes.json();
+      prepareAmazonasSvg(geojson);
+    }
     state.years = [...state.meta.default_years];
     state.months = [...state.meta.default_months];
 
