@@ -656,66 +656,105 @@ select:focus-visible {
   height: 0;
 }
 
-.map-controls {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+.charts-grid-ratio .bars-list {
+  max-height: 410px;
 }
 
-.map-ctrl-btn {
-  height: 30px;
-  min-width: 30px;
-  padding: 0 10px;
-  background: #ffffff;
+/* Infográfico territorial por macrorregião */
+.ig-regions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.ig-region-card {
+  text-align: left;
+  background: #f8fafc;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 11px 13px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: border-color 180ms ease-out, background-color 180ms ease-out, transform 180ms ease-out;
+}
+
+.ig-region-card:hover {
+  border-color: var(--navy-deep);
+  background: #f1f5f9;
+  transform: translateY(-1px);
+}
+
+.ig-region-card.is-active {
+  background: #f1f5f9;
+  border-color: var(--navy-deep);
+  box-shadow: inset 0 0 0 1px var(--navy-deep);
+}
+
+.ig-region-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.ig-region-name {
+  font-size: 0.85rem;
+  font-weight: 700;
   color: var(--ink-primary);
+}
+
+.ig-region-pct {
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--navy-mid);
+}
+
+.ig-region-val {
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-primary);
+  line-height: 1.15;
+}
+
+.ig-region-sub {
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+}
+
+.ig-polo-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.ig-polo-btn {
+  padding: 4px 10px;
+  background: #ffffff;
   border: 1px solid var(--border-card);
   border-radius: 6px;
   font-family: var(--font-body);
   font-size: 0.8rem;
   font-weight: 600;
+  color: var(--navy-deep);
   cursor: pointer;
 }
 
-.map-ctrl-btn:hover {
+.ig-polo-btn:hover {
   background: #f1f5f9;
   border-color: var(--navy-deep);
 }
 
-.map-ctrl-btn.is-active {
+.ig-polo-btn.is-selected {
   background: var(--navy-deep);
   color: #ffffff;
   border-color: var(--navy-deep);
-}
-
-.leaflet-box {
-  width: 100%;
-  height: 440px;
-  border-radius: 8px;
-  border: 1px solid var(--border-subtle);
-  background: #eef2f6;
-  margin-bottom: 12px;
-  z-index: 1;
-}
-
-.am-cluster-icon {
-  background: transparent;
-}
-
-.am-cluster-badge {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: 100%;
-  border-radius: 999px;
-  background: rgba(14, 33, 54, 0.9);
-  border: 2px solid #ffffff;
-  color: #ffffff;
-  font-family: var(--font-display);
-  font-size: 0.78rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.25);
 }
 
 .panel-footnote {

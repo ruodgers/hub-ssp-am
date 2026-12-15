@@ -7,13 +7,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
-  <link rel="stylesheet" href="/static/style.css?v=21" />
+  <link rel="stylesheet" href="/static/style.css?v=22" />
   <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
 </head>
 <body>
   <header class="ssp-topbar">
@@ -373,18 +368,10 @@
           <p class="panel-footnote">Distribuição calculada pelo município do fato registrado no boletim de ocorrência.</p>
         </article>
         <div class="charts-grid-ratio">
-          <article class="panel-card">
-            <div class="card-header-row">
-              <h2>Distribuição territorial no Amazonas</h2>
-              <div class="map-controls" role="group" aria-label="Controles do mapa">
-                <button type="button" class="map-ctrl-btn is-active" id="map-mode-heat" data-map-mode="heat">Calor</button>
-                <button type="button" class="map-ctrl-btn" id="map-mode-seats" data-map-mode="seats">Sedes</button>
-                <button type="button" class="map-ctrl-btn" id="map-mode-clusters" data-map-mode="clusters">Clusters</button>
-                <button type="button" class="map-ctrl-btn" id="map-fit-am" title="Enquadrar todo o Amazonas">Estado</button>
-                <button type="button" class="map-ctrl-btn" id="map-focus-manaus" title="Aproximar em Manaus">Manaus</button>
-              </div>
-            </div>
-            <div id="leaflet-map" class="leaflet-box"></div>
+          <article class="panel-card ig-card">
+            <h2>Distribuição territorial por macrorregião</h2>
+            <div class="ig-regions" id="ig-regions"></div>
+            <div class="ig-detail" id="ig-regions-detail" aria-live="polite"></div>
             <p class="panel-footnote">Município do fato registrado no boletim de ocorrência.</p>
           </article>
           <article class="panel-card">
@@ -476,6 +463,6 @@
     </footer>
   </main>
 
-  <script src="/static/app.js?v=21"></script>
+  <script src="/static/app.js?v=22"></script>
 </body>
 </html>

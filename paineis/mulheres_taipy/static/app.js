@@ -440,157 +440,91 @@
     });
   }
 
-  function ensureLeafletMap() {
-    const dom = document.getElementById("leaflet-map");
-    if (!dom || typeof L === "undefined") return null;
-    if (!state.leafletMap) {
-      const map = L.map(dom, {
-        center: [-4.2, -63.0],
-        zoom: 5,
-        minZoom: 4,
-        maxZoom: 12,
-        attributionControl: false,
-      });
-      if (state.geojsonData) {
-        const boundaryLayer = L.geoJSON(state.geojsonData, {
-          style: {
-            color: "#64748b",
-            weight: 1,
-            opacity: 0.9,
-            fillColor: "#ffffff",
-            fillOpacity: 1,
-          },
-          onEachFeature: (feature, layer) => {
-            const munName = feature.properties?.name;
-            if (!munName) return;
-            layer.on("mouseover", () => layer.setStyle({ fillColor: "#e2e8f0" }));
-            layer.on("mouseout", () => layer.setStyle({ fillColor: "#ffffff" }));
-            layer.on("click", () => toggleCrossFilter("muns", munName));
-          },
-        }).addTo(map);
-        state.amBounds = boundaryLayer.getBounds();
-        map.fitBounds(state.amBounds, { padding: [12, 12] });
-      }
-      state.leafletMap = map;
-    }
-    return state.leafletMap;
-  }
+  function renderRegionInfographic(rows) {
+    const host = document.getElementById("ig-regions");
+    const detail = document.getElementById("ig-regions-detail");
+    if (!host || !detail) return;
 
-  function renderMapChart(rows) {
-    const dom = document.getElementById("leaflet-map");
-    if (!dom || dom.offsetParent === null) return;
-    const map = ensureLeafletMap();
-    if (!map) return;
-
-    if (state.leafletLayer) {
-      map.removeLayer(state.leafletLayer);
-      state.leafletLayer = null;
+    const list = (rows || []).filter((r) => Number(r.Registros || 0) > 0);
+    if (!list.length) {
+      host.innerHTML = `<p class="empty-msg">Sem registros territoriais no recorte atual.</p>`;
+      detail.innerHTML = "";
+      return;
     }
 
-    const sorted = [...(rows || [])].filter((r) => r.Registros > 0).sort((a, b) => b.Registros - a.Registros);
-    const totalAll = sorted.reduce((s, r) => s + Number(r.Registros || 0), 0) || 1;
-    const maxLog = Math.max(Math.log1p(sorted[0]?.Registros || 1), 1);
+    const byRegion = new Map();
+    let grandTotal = 0;
+    list.forEach((r) => {
+      const reg = String(r.Regiao || "Outras regiões").trim() || "Outras regiões";
+      const val = Number(r.Registros || 0);
+      grandTotal += val;
+      if (!byRegion.has(reg)) byRegion.set(reg, { name: reg, total: 0, muns: [] });
+      const entry = byRegion.get(reg);
+      entry.total += val;
+      entry.muns.push(r);
+    });
+
+    const regions = [...byRegion.values()].sort((a, b) => b.total - a.total);
+    regions.forEach((rg) => rg.muns.sort((a, b) => Number(b.Registros || 0) - Number(a.Registros || 0)));
+
+    if (!igState.regionName || !byRegion.has(igState.regionName)) {
+      igState.regionName = regions[0].name;
+    }
+
+    const maxTotal = Math.max(regions[0]?.total || 1, 1);
     const activeMuns = new Set(state.muns.map(normMun));
-    const mode = state.mapMode || "heat";
 
-    if (mode === "clusters" && typeof L.markerClusterGroup === "function") {
-      const clusterGroup = L.markerClusterGroup({
-        maxClusterRadius: 55,
-        spiderfyOnMaxZoom: true,
-        showCoverageOnHover: false,
-        iconCreateFunction: (cluster) => {
-          const sum = cluster.getAllChildMarkers().reduce((acc, m) => acc + (m.options.registros || 0), 0);
-          const size = sum >= 10000 ? 48 : sum >= 1000 ? 42 : 36;
-          return L.divIcon({
-            html: `<div class="am-cluster-badge">${fmtInt(sum)}</div>`,
-            className: "am-cluster-icon",
-            iconSize: L.point(size, size),
-          });
-        },
+    host.innerHTML = regions
+      .map((rg) => {
+        const pct = grandTotal > 0 ? (rg.total / grandTotal) * 100 : 0;
+        const barW = Math.max(4, Math.round((rg.total / maxTotal) * 100));
+        const isOn = rg.name === igState.regionName;
+        const munCount = rg.muns.length;
+        const munLabel = munCount === 1 ? "1 município" : `${munCount} municípios`;
+        return `
+          <button type="button" class="ig-region-card${isOn ? " is-active" : ""}" data-region="${esc(rg.name)}">
+            <div class="ig-region-top">
+              <span class="ig-region-name">${esc(rg.name)}</span>
+              <span class="ig-region-pct">${fmtPct(pct)}</span>
+            </div>
+            <div class="ig-region-val">${fmtInt(rg.total)}</div>
+            <div class="ig-region-sub">${munLabel} com registro</div>
+            <div class="ig-region-bar"><span class="ig-region-bar-fill" style="width:${barW}%"></span></div>
+          </button>`;
+      })
+      .join("");
+
+    const drawDetail = () => {
+      const sel = byRegion.get(igState.regionName) || regions[0];
+      const pct = grandTotal > 0 ? (sel.total / grandTotal) * 100 : 0;
+      const polos = sel.muns.slice(0, 12);
+      const chips = polos
+        .map((m) => {
+          const isSel = activeMuns.has(normMun(m.Municipio));
+          return `<button type="button" class="ig-polo-btn${isSel ? " is-active" : ""}" data-mun="${esc(m.Municipio)}">${esc(m.Municipio)} · ${fmtInt(m.Registros)}</button>`;
+        })
+        .join("");
+
+      detail.innerHTML = `
+        <div><strong>${esc(sel.name)}</strong>: ${fmtInt(sel.total)} registros (${fmtPct(pct)} do recorte) distribuídos em ${sel.muns.length} ${sel.muns.length === 1 ? "município" : "municípios"}. Clique em um polo para filtrar o painel:</div>
+        <div class="ig-polo-chips">${chips}</div>`;
+
+      detail.querySelectorAll(".ig-polo-btn").forEach((btn) => {
+        btn.addEventListener("click", () => toggleCrossFilter("muns", btn.dataset.mun));
       });
+    };
 
-      sorted.forEach((r) => {
-        const isSel = activeMuns.size > 0 && activeMuns.has(normMun(r.Municipio));
-        const pctStr = fmtPct((r.Registros / totalAll) * 100);
-        const marker = L.marker([r.Lat, r.Lon], {
-          registros: r.Registros,
-          icon: L.divIcon({
-            html: `<div class="am-cluster-badge" style="background:${isSel ? "#b91c1c" : "#1d4ed8"};font-size:11px">${fmtInt(r.Registros)}</div>`,
-            className: "am-cluster-icon",
-            iconSize: L.point(34, 34),
-          }),
+    host.querySelectorAll(".ig-region-card").forEach((card) => {
+      card.addEventListener("click", () => {
+        igState.regionName = card.dataset.region;
+        host.querySelectorAll(".ig-region-card").forEach((c) => {
+          c.classList.toggle("is-active", c.dataset.region === igState.regionName);
         });
-        marker.bindTooltip(
-          `<strong>${esc(r.Municipio)}</strong> (${esc(r.Regiao)})<br/>Registros: <strong>${fmtInt(r.Registros)}</strong> (${pctStr})`,
-          { direction: "top" }
-        );
-        marker.on("click", () => toggleCrossFilter("muns", r.Municipio));
-        clusterGroup.addLayer(marker);
+        drawDetail();
       });
+    });
 
-      map.addLayer(clusterGroup);
-      state.leafletLayer = clusterGroup;
-    } else if (mode === "seats") {
-      const group = L.layerGroup();
-      sorted.forEach((r, idx) => {
-        const isSel = activeMuns.size > 0 && activeMuns.has(normMun(r.Municipio));
-        const color = isSel ? "#b91c1c" : idx === 0 ? PLUM : idx < 5 ? ACCENT : "#0f766e";
-        const radius = Math.max(4, Math.min(11, 3 + (Math.log1p(r.Registros) / maxLog) * 8));
-        const pctStr = fmtPct((r.Registros / totalAll) * 100);
-        const circle = L.circleMarker([r.Lat, r.Lon], {
-          radius,
-          color: "#ffffff",
-          weight: isSel ? 2 : 1.2,
-          fillColor: color,
-          fillOpacity: activeMuns.size === 0 || isSel ? 0.92 : 0.35,
-        });
-        circle.bindTooltip(
-          `<strong>${esc(r.Municipio)}</strong> (${esc(r.Regiao)})<br/>Registros: <strong>${fmtInt(r.Registros)}</strong> (${pctStr})`,
-          { direction: "top" }
-        );
-        circle.on("click", () => toggleCrossFilter("muns", r.Municipio));
-        group.addLayer(circle);
-      });
-      group.addTo(map);
-      state.leafletLayer = group;
-    } else {
-      const group = L.layerGroup();
-      if (typeof L.heatLayer === "function") {
-        const heatPoints = sorted.map((r) => [
-          r.Lat,
-          r.Lon,
-          Math.max(0.18, Math.log1p(r.Registros) / maxLog),
-        ]);
-        L.heatLayer(heatPoints, {
-          radius: 28,
-          blur: 22,
-          maxZoom: 9,
-          minOpacity: 0.35,
-          gradient: { 0.2: "#fef3c7", 0.55: "#f59e0b", 0.85: "#dc2626", 1.0: "#991b1b" },
-        }).addTo(group);
-      }
-      sorted.forEach((r) => {
-        const isSel = activeMuns.size > 0 && activeMuns.has(normMun(r.Municipio));
-        const pctStr = fmtPct((r.Registros / totalAll) * 100);
-        const pin = L.circleMarker([r.Lat, r.Lon], {
-          radius: isSel ? 6 : 3.5,
-          color: isSel ? "#ffffff" : "#0f172a",
-          weight: isSel ? 2 : 1,
-          fillColor: isSel ? "#b91c1c" : "#0f172a",
-          fillOpacity: isSel ? 0.95 : 0.7,
-        });
-        pin.bindTooltip(
-          `<strong>${esc(r.Municipio)}</strong> (${esc(r.Regiao)})<br/>Registros: <strong>${fmtInt(r.Registros)}</strong> (${pctStr})`,
-          { direction: "top" }
-        );
-        pin.on("click", () => toggleCrossFilter("muns", r.Municipio));
-        group.addLayer(pin);
-      });
-      group.addTo(map);
-      state.leafletLayer = group;
-    }
-
-    setTimeout(() => map.invalidateSize(), 60);
+    drawDetail();
   }
 
   const CONS_NATURES = [
@@ -837,8 +771,7 @@
           state.charts["chart-weekdays"]?.resize();
         }
         if (document.getElementById("tab-territory").classList.contains("active")) {
-          renderMapChart(data.municipalities_map || data.municipalities);
-          state.charts["chart-map"]?.resize();
+          renderRegionInfographic(data.municipalities_map || data.municipalities);
         }
       }
     });
@@ -853,6 +786,7 @@
     dynamicsStep: 0,
     territoryStep: 0,
     methodStep: 0,
+    regionName: null,
   };
   const IG_MONTHS = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"];
 
@@ -1404,7 +1338,7 @@
       renderShiftsChart(data.shifts);
       renderWeekdaysChart(data.weekdays);
 
-      renderMapChart(data.municipalities_map || data.municipalities);
+      renderRegionInfographic(data.municipalities_map || data.municipalities);
       renderBars("bars-muni-top", data.municipalities_map || data.municipalities, "Municipio", "Registros", k.total_by_nature, false, false, "muns");
 
       renderTables(data.municipalities, data.consolidated);
@@ -1495,45 +1429,18 @@
       window.location.href = `/api/export/municipalities.csv?${buildQuery()}`;
     });
 
-    document.querySelectorAll("[data-map-mode]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll("[data-map-mode]").forEach((b) => b.classList.remove("is-active"));
-        btn.classList.add("is-active");
-        state.mapMode = btn.dataset.mapMode;
-        if (state.lastData) {
-          renderMapChart(state.lastData.municipalities_map || state.lastData.municipalities);
-        }
-      });
-    });
-
-    document.getElementById("map-fit-am").addEventListener("click", () => {
-      const m = state.leafletMap;
-      if (m && state.amBounds) m.fitBounds(state.amBounds, { padding: [12, 12] });
-    });
-
-    document.getElementById("map-focus-manaus").addEventListener("click", () => {
-      const m = state.leafletMap;
-      if (m) m.setView([-3.119, -60.0217], 9);
-    });
-
     document.getElementById("btn-export-consolidated").addEventListener("click", () => {
       window.location.href = "/api/export/consolidated.csv";
     });
 
     window.addEventListener("resize", () => {
       Object.values(state.charts).forEach((c) => c.resize());
-      state.leafletMap?.invalidateSize();
     });
   }
 
   async function init() {
-    const [metaRes, geoRes] = await Promise.all([fetch("/api/meta"), fetch("/api/geojson")]);
+    const metaRes = await fetch("/api/meta");
     state.meta = await metaRes.json();
-    if (geoRes.ok) {
-      const geojson = await geoRes.json();
-      state.geojsonData = geojson;
-      state.geojsonLoaded = true;
-    }
     state.years = [...state.meta.default_years];
     state.months = [...state.meta.default_months];
 
