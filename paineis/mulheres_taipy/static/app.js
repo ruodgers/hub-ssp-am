@@ -691,7 +691,7 @@
   }
 
   function renderRegionYearsChart(regionYears) {
-    const chart = ensureChart("chart-region-years");
+    const chart = getChart("chart-region-years");
     if (!chart) return;
     const years = regionYears?.years || [];
     const seriesList = regionYears?.series || [];
@@ -734,7 +734,7 @@
   }
 
   function renderTerritoryNaturesChart(rows) {
-    const chart = ensureChart("chart-territory-natures");
+    const chart = getChart("chart-territory-natures");
     if (!chart) return;
     const items = [...(rows || [])].reverse();
     const labels = items.map((r) => titleCase(r.Natureza));
