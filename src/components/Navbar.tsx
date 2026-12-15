@@ -1,4 +1,4 @@
-import { ArrowLeft, Contrast, Lock, LogOut, Menu, X } from 'lucide-react';
+import { ArrowLeft, Lock, LogOut, Menu, X } from 'lucide-react';
 import { useState } from 'react';
 import type { InternalUser } from '../services/authApi';
 
@@ -16,10 +16,6 @@ interface NavbarProps {
   activeTab: ActiveTab;
   hasEmbeddedPanel: boolean;
   onNavigate: (tab: ActiveTab) => void;
-  highContrast: boolean;
-  onToggleContrast: () => void;
-  fontScale: number;
-  onChangeFontScale: (delta: number) => void;
   internalUser: InternalUser | null;
   onOpenLogin: () => void;
   onLogout: () => void;
@@ -29,10 +25,6 @@ export function Navbar({
   activeTab,
   hasEmbeddedPanel,
   onNavigate,
-  highContrast,
-  onToggleContrast,
-  fontScale,
-  onChangeFontScale,
   internalUser,
   onOpenLogin,
   onLogout,
@@ -82,47 +74,8 @@ export function Navbar({
           )}
         </div>
 
-        {/* Ações e Acessibilidade */}
+        {/* Acesso interno */}
         <div className="hidden items-center gap-3 lg:flex">
-          <div
-            className="flex items-center rounded-full border border-white/15 bg-white/5 px-2 py-1 text-sm"
-            role="group"
-            aria-label="Controles de acessibilidade"
-          >
-            <button
-              type="button"
-              onClick={() => onChangeFontScale(-1)}
-              disabled={fontScale <= -1}
-              title="Diminuir fonte"
-              className="px-2 py-0.5 text-slate-200 hover:text-white disabled:opacity-40"
-            >
-              A-
-            </button>
-            <button
-              type="button"
-              onClick={() => onChangeFontScale(1)}
-              disabled={fontScale >= 2}
-              title="Aumentar fonte"
-              className="px-2 py-0.5 text-slate-200 hover:text-white disabled:opacity-40"
-            >
-              A+
-            </button>
-            <button
-              type="button"
-              onClick={onToggleContrast}
-              aria-pressed={highContrast}
-              title="Alternar alto contraste"
-              className={`ml-1 flex items-center gap-1.5 rounded-full px-2.5 py-0.5 ${
-                highContrast
-                  ? 'bg-white text-[#0e2136] font-semibold'
-                  : 'text-slate-200 hover:text-white'
-              }`}
-            >
-              <Contrast className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Contraste</span>
-            </button>
-          </div>
-
           {internalUser ? (
             <div className="flex items-center gap-2">
               <span className="text-sm font-medium text-slate-200">
@@ -176,34 +129,6 @@ export function Navbar({
                 Início
               </button>
             )}
-
-            <div className="flex items-center gap-2 text-sm">
-              <button
-                type="button"
-                onClick={() => onChangeFontScale(-1)}
-                className="rounded border border-white/20 px-2.5 py-1 text-slate-200"
-              >
-                A-
-              </button>
-              <button
-                type="button"
-                onClick={() => onChangeFontScale(1)}
-                className="rounded border border-white/20 px-2.5 py-1 text-slate-200"
-              >
-                A+
-              </button>
-              <button
-                type="button"
-                onClick={onToggleContrast}
-                className={`rounded border px-2.5 py-1 ${
-                  highContrast
-                    ? 'border-[#38bdf8] bg-white text-[#0e2136] font-semibold'
-                    : 'border-white/20 text-slate-200'
-                }`}
-              >
-                Contraste
-              </button>
-            </div>
 
             {internalUser ? (
               <button

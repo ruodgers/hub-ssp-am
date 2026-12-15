@@ -27,8 +27,6 @@ export function App() {
   const [embeddedPanel, setEmbeddedPanel] = useState<EmbeddedPanel | null>(
     null
   );
-  const [highContrast, setHighContrast] = useState(false);
-  const [fontScale, setFontScale] = useState(0);
   const [loginOpen, setLoginOpen] = useState(false);
   const [internalUser, setInternalUser] = useState<InternalUser | null>(() =>
     getStoredSession()
@@ -47,20 +45,6 @@ export function App() {
       active = false;
     };
   }, []);
-
-  useEffect(() => {
-    const root = document.documentElement;
-    if (highContrast) {
-      root.classList.add('high-contrast');
-    } else {
-      root.classList.remove('high-contrast');
-    }
-  }, [highContrast]);
-
-  useEffect(() => {
-    const basePx = 16 + fontScale * 1.5;
-    document.documentElement.style.fontSize = `${basePx}px`;
-  }, [fontScale]);
 
   const handleNavigate = (tab: ActiveTab) => {
     setEmbeddedPanel(null);
@@ -99,12 +83,6 @@ export function App() {
         activeTab={activeTab}
         hasEmbeddedPanel={Boolean(embeddedPanel)}
         onNavigate={handleNavigate}
-        highContrast={highContrast}
-        onToggleContrast={() => setHighContrast((prev) => !prev)}
-        fontScale={fontScale}
-        onChangeFontScale={(delta) =>
-          setFontScale((prev) => Math.max(-1, Math.min(2, prev + delta)))
-        }
         internalUser={internalUser}
         onOpenLogin={() => setLoginOpen(true)}
         onLogout={handleLogout}
