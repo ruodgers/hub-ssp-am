@@ -258,6 +258,10 @@ class ComputedSnapshot:
     muni_filtered: pl.DataFrame
     muni_map: pl.DataFrame
     comparison: dict
+    regions_yoy: list[dict]
+    capital_interior_yoy: dict
+    region_years: dict
+    territory_natures: list[dict]
 
 
 def fmt_int(value: int | float) -> str:
@@ -581,6 +585,107 @@ def compute_snapshot(
         muni_map_scope = muni_map_scope.filter(pl.col("Natureza").str.to_uppercase().is_in([n.strip().upper() for n in selected_natures if n and n.strip()]))
     muni_map = _build_muni_df(muni_map_scope)
 
+    # Agregações territoriais com variação anual (Macrorregiões, Capital vs Interior, Evolução e Naturezas)
+    muni_to_reg = {k: v[0] for k, v in MUNI_COORDS.items()}
+    base_reg = base_scope.with_columns(
+        pl.col("Municipio").str.to_uppercase().replace_strict(muni_to_reg, default="Interior", return_dtype=pl.Utf8).alias("Regiao"),
+        pl.when(pl.col("Municipio").str.to_uppercase() == "MANAUS")
+        .then(pl.lit("Capital"))
+        .otherwise(pl.lit("Interior"))
+        .alias("Esfera"),
+    )
+    cur_reg_df = base_reg.filter(pl.col("ANO_INICIO_FATO").is_in(years))
+    ref_reg_df = base_reg.filter((pl.col("ANO_INICIO_FATO") == ref_year) & pl.col("Mes").is_in(common_months))
+    prev_reg_df = base_reg.filter((pl.col("ANO_INICIO_FATO") == prev_year) & pl.col("Mes").is_in(common_months))
+
+    def _agg_reg_map(df_in: pl.DataFrame, col: str) -> dict[str, int]:
+        if df_in.height == 0:
+            return {}
+        rows_r = (
+            df_in.group_by(col)
+            .agg(pl.col("ID_VITIMA_NATUREZA_ANONIMIZADO").n_unique().cast(pl.Int64).alias("n"))
+            .to_dicts()
+        )
+        return {r[col]: int(r["n"]) for r in rows_r}
+
+    cur_reg_map = _agg_reg_map(cur_reg_df, "Regiao")
+    ref_reg_map = _agg_reg_map(ref_reg_df, "Regiao")
+    prev_reg_map = _agg_reg_map(prev_reg_df, "Regiao")
+    reg_muns_count = {
+        r["Regiao"]: int(r["m"])
+        for r in cur_reg_df.group_by("Regiao").agg(pl.col("Municipio").n_unique().alias("m")).to_dicts()
+    }
+
+    regions_yoy: list[dict] = []
+    for reg_name, reg_total in sorted(cur_reg_map.items(), key=lambda x: x[1], reverse=True):
+        r_ref = ref_reg_map.get(reg_name, 0)
+        r_prev = prev_reg_map.get(reg_name, 0)
+        delta_pct = round(((r_ref - r_prev) / r_prev) * 100, 1) if r_prev > 0 else None
+        regions_yoy.append(
+            {
+                "Regiao": reg_name,
+                "Registros": reg_total,
+                "Ref_Registros": r_ref,
+                "Prev_Registros": r_prev,
+                "Delta_Pct": delta_pct,
+                "Delta_Abs": (r_ref - r_prev) if r_prev > 0 else None,
+                "Municipios_Ativos": reg_muns_count.get(reg_name, 0),
+                "Prev_Year": prev_year,
+            }
+        )
+
+    cur_esf = _agg_reg_map(cur_reg_df, "Esfera")
+    ref_esf = _agg_reg_map(ref_reg_df, "Esfera")
+    prev_esf = _agg_reg_map(prev_reg_df, "Esfera")
+    capital_interior_yoy = {}
+    for esf in ("Capital", "Interior"):
+        c_val = cur_esf.get(esf, 0)
+        r_val = ref_esf.get(esf, 0)
+        p_val = prev_esf.get(esf, 0)
+        capital_interior_yoy[esf] = {
+            "Registros": c_val,
+            "Ref_Registros": r_val,
+            "Prev_Registros": p_val,
+            "Delta_Pct": round(((r_val - p_val) / p_val) * 100, 1) if p_val > 0 else None,
+            "Prev_Year": prev_year,
+        }
+
+    ry_raw = (
+        base_reg.filter(pl.col("Mes").is_in(common_months))
+        .group_by(["ANO_INICIO_FATO", "Regiao"])
+        .agg(pl.col("ID_VITIMA_NATUREZA_ANONIMIZADO").n_unique().cast(pl.Int64).alias("n"))
+        .sort("ANO_INICIO_FATO")
+        .to_dicts()
+    )
+    ry_years = sorted({int(r["ANO_INICIO_FATO"]) for r in ry_raw})
+    ry_lookup = {(int(r["ANO_INICIO_FATO"]), r["Regiao"]): int(r["n"]) for r in ry_raw}
+    interior_regs = [r["Regiao"] for r in regions_yoy if r["Regiao"] != "Capital"][:6]
+    region_years = {
+        "years": [str(y) for y in ry_years],
+        "series": [
+            {"name": reg, "values": [ry_lookup.get((y, reg), 0) for y in ry_years]}
+            for reg in interior_regs
+        ],
+    }
+
+    top_nats_list = [r["Natureza"] for r in natures_filtered.head(6).to_dicts()]
+    cap_df = cur_reg_df.filter(pl.col("Esfera") == "Capital")
+    int_df = cur_reg_df.filter(pl.col("Esfera") == "Interior")
+    cap_total_n = max(cap_df["ID_VITIMA_NATUREZA_ANONIMIZADO"].n_unique(), 1)
+    int_total_n = max(int_df["ID_VITIMA_NATUREZA_ANONIMIZADO"].n_unique(), 1)
+    cap_nat_map = _agg_reg_map(cap_df, "Natureza")
+    int_nat_map = _agg_reg_map(int_df, "Natureza")
+    territory_natures = [
+        {
+            "Natureza": nat,
+            "Capital_N": cap_nat_map.get(nat, 0),
+            "Capital_Pct": round((cap_nat_map.get(nat, 0) / cap_total_n) * 100, 1),
+            "Interior_N": int_nat_map.get(nat, 0),
+            "Interior_Pct": round((int_nat_map.get(nat, 0) / int_total_n) * 100, 1),
+        }
+        for nat in top_nats_list
+    ]
+
     # Narrativa dinâmica calculada da base real
     res_n = next((r["Registros"] for r in locations_scaled.to_dicts() if "RESID" in r["Local"].upper()), 0)
     peak_day = weekdays_scaled.to_dicts()[0] if weekdays_scaled.height else {"Dia": "Sem registro", "Registros": 0}
@@ -623,4 +728,8 @@ def compute_snapshot(
         muni_filtered=muni_filtered,
         muni_map=muni_map,
         comparison=comparison,
+        regions_yoy=regions_yoy,
+        capital_interior_yoy=capital_interior_yoy,
+        region_years=region_years,
+        territory_natures=territory_natures,
     )

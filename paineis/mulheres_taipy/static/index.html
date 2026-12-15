@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/style.css?v=23" />
+  <link rel="stylesheet" href="/static/style.css?v=24" />
   <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
 </head>
 <body>
@@ -361,15 +361,10 @@
 
       <!-- Território e mapa -->
       <section class="tab-panel" id="tab-territory">
-        <article class="panel-card ig-card" style="margin-bottom:18px;">
-          <h2>Concentração territorial: Capital vs. Interior</h2>
-          <div class="ig-flow ig-flow-2" id="ig-territory-cards"></div>
-          <div class="ig-detail" id="ig-territory-detail" aria-live="polite"></div>
-          <p class="panel-footnote">Distribuição calculada pelo município do fato registrado no boletim de ocorrência.</p>
-        </article>
         <div class="charts-grid-ratio">
           <article class="panel-card ig-card">
-            <h2>Mapa e distribuição territorial do Amazonas</h2>
+            <h2>Mapa territorial do Amazonas</h2>
+            <div class="cap-int-bar" id="cap-int-bar"></div>
             <div class="am-svg-wrap" id="am-svg-wrap">
               <svg id="am-svg-map" class="am-svg-map" viewBox="0 0 800 520" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Mapa vetorial dos 62 municípios do Amazonas"></svg>
               <div id="am-svg-tooltip" class="am-svg-tooltip" hidden></div>
@@ -381,14 +376,24 @@
               <span><i class="am-leg-swatch" style="background:#0e2136"></i> Maior volume</span>
               <span><i class="am-leg-dot"></i> Sede municipal</span>
             </div>
-            <div class="ig-regions am-regions-strip" id="ig-regions"></div>
-            <div class="ig-detail" id="ig-regions-detail" aria-live="polite"></div>
-            <p class="panel-footnote">Município do fato registrado no boletim de ocorrência. Passe o mouse sobre o mapa ou clique em um município para filtrar.</p>
+            <p class="panel-footnote">Município do fato registrado no boletim. Passe o mouse ou clique em um município para filtrar.</p>
+          </article>
+          <article class="panel-card ig-card">
+            <h2>Macrorregiões (comparação anual)</h2>
+            <div class="ig-regions ig-regions-panel" id="ig-regions"></div>
+            <p class="panel-footnote">Total no recorte atual e variação percentual em relação ao mesmo período do ano anterior. Clique para destacar no mapa.</p>
+          </article>
+        </div>
+        <div class="charts-grid-2" style="margin-bottom:18px;">
+          <article class="panel-card">
+            <h2>Evolução anual das macrorregiões do interior</h2>
+            <div class="echart-box" id="chart-region-years"></div>
+            <p class="panel-footnote">Série comparativa nos mesmos meses selecionados, excluindo a Capital para preservar a escala do interior.</p>
           </article>
           <article class="panel-card">
-            <h2>Municípios com mais registros</h2>
-            <div class="bars-list" id="bars-muni-top"></div>
-            <p class="panel-footnote">Municípios com registros no recorte selecionado.</p>
+            <h2>Composição por natureza: Capital vs. Interior</h2>
+            <div class="echart-box" id="chart-territory-natures"></div>
+            <p class="panel-footnote">Participação relativa das principais naturezas dentro da Capital e dentro do Interior.</p>
           </article>
         </div>
         <article class="panel-card">
@@ -474,6 +479,6 @@
     </footer>
   </main>
 
-  <script src="/static/app.js?v=23"></script>
+  <script src="/static/app.js?v=24"></script>
 </body>
 </html>

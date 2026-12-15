@@ -518,6 +518,9 @@
     });
     const maxLog = Math.max(Math.log1p(maxVal), 1);
     const activeMuns = new Set(state.muns.map(normMun));
+    const munRegionMap = new Map();
+    (rows || []).forEach((r) => munRegionMap.set(normMun(r.Municipio), r.Regiao || ""));
+    const activeReg = igState.regionName;
 
     const fillFor = (val, isSel) => {
       if (isSel) return "#dc2626";
@@ -535,8 +538,9 @@
         const rec = byKey.get(g.key);
         const val = rec ? Number(rec.Registros || 0) : 0;
         const isSel = activeMuns.size > 0 && activeMuns.has(g.key);
+        const regMatch = !activeReg || munRegionMap.get(g.key) === activeReg;
         const fill = fillFor(val, isSel);
-        const opacity = activeMuns.size === 0 || isSel ? 1 : 0.45;
+        const opacity = (activeMuns.size === 0 || isSel) && regMatch ? 1 : 0.28;
         return `<path class="am-mun-poly${isSel ? " is-selected" : ""}" data-key="${esc(g.key)}" data-mun="${esc(rec ? rec.Municipio : g.name)}" d="${g.path}" fill="${fill}" fill-opacity="${opacity}"></path>`;
       })
       .join("");
@@ -593,92 +597,196 @@
     });
   }
 
-  function renderRegionInfographic(rows) {
-    renderAmazonasSvgMap(rows);
-    const host = document.getElementById("ig-regions");
-    const detail = document.getElementById("ig-regions-detail");
-    if (!host || !detail) return;
+  function renderCapitalInteriorBar(capInt) {
+    const bar = document.getElementById("cap-int-bar");
+    if (!bar || !capInt) return;
+    const cap = capInt.Capital || {};
+    const intr = capInt.Interior || {};
+    const total = Math.max((cap.Registros || 0) + (intr.Registros || 0), 1);
 
-    const list = (rows || []).filter((r) => Number(r.Registros || 0) > 0);
-    if (!list.length) {
+    const fmtDelta = (obj) => {
+      if (obj.Delta_Pct === null || obj.Delta_Pct === undefined) {
+        return `<span class="ig-region-delta neutral">sem base anterior</span>`;
+      }
+      const d = Number(obj.Delta_Pct);
+      const sign = d > 0 ? "+" : d < 0 ? "−" : "";
+      const cls = d > 0 ? "bad" : d < 0 ? "good" : "neutral";
+      return `<span class="ig-region-delta ${cls}">${sign}${Math.abs(d).toFixed(1).replace(".", ",")}% vs ${obj.Prev_Year}</span>`;
+    };
+
+    const capSel = igState.regionName === "Capital";
+    bar.innerHTML = `
+      <button type="button" class="cap-int-pill${capSel ? " is-active" : ""}" data-sphere="Capital">
+        <div class="cap-int-head"><span>Capital (Manaus)</span><span>${fmtPct(((cap.Registros || 0) / total) * 100)}</span></div>
+        <div class="cap-int-val"><span>${fmtInt(cap.Registros || 0)}</span>${fmtDelta(cap)}</div>
+      </button>
+      <button type="button" class="cap-int-pill${!capSel && igState.regionName ? " is-active" : ""}" data-sphere="Interior">
+        <div class="cap-int-head"><span>Interior do estado</span><span>${fmtPct(((intr.Registros || 0) / total) * 100)}</span></div>
+        <div class="cap-int-val"><span>${fmtInt(intr.Registros || 0)}</span>${fmtDelta(intr)}</div>
+      </button>`;
+
+    bar.querySelectorAll(".cap-int-pill").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (btn.dataset.sphere === "Capital") {
+          igState.regionName = igState.regionName === "Capital" ? null : "Capital";
+        } else {
+          igState.regionName = null;
+        }
+        if (state.lastData) renderRegionInfographic(state.lastData);
+      });
+    });
+  }
+
+  function renderRegionInfographic(data) {
+    const rows = data?.municipalities_map || data?.municipalities || [];
+    renderAmazonasSvgMap(rows);
+    renderCapitalInteriorBar(data?.capital_interior_yoy);
+
+    const host = document.getElementById("ig-regions");
+    if (!host) return;
+
+    const regions = data?.regions_yoy || [];
+    if (!regions.length) {
       host.innerHTML = `<p class="empty-msg">Sem registros territoriais no recorte atual.</p>`;
-      detail.innerHTML = "";
       return;
     }
 
-    const byRegion = new Map();
-    let grandTotal = 0;
-    list.forEach((r) => {
-      const reg = String(r.Regiao || "Outras regiões").trim() || "Outras regiões";
-      const val = Number(r.Registros || 0);
-      grandTotal += val;
-      if (!byRegion.has(reg)) byRegion.set(reg, { name: reg, total: 0, muns: [] });
-      const entry = byRegion.get(reg);
-      entry.total += val;
-      entry.muns.push(r);
-    });
-
-    const regions = [...byRegion.values()].sort((a, b) => b.total - a.total);
-    regions.forEach((rg) => rg.muns.sort((a, b) => Number(b.Registros || 0) - Number(a.Registros || 0)));
-
-    if (!igState.regionName || !byRegion.has(igState.regionName)) {
-      igState.regionName = regions[0].name;
-    }
-
-    const maxTotal = Math.max(regions[0]?.total || 1, 1);
-    const activeMuns = new Set(state.muns.map(normMun));
+    const grandTotal = regions.reduce((s, r) => s + Number(r.Registros || 0), 0) || 1;
+    const maxTotal = Math.max(regions[0]?.Registros || 1, 1);
 
     host.innerHTML = regions
       .map((rg) => {
-        const pct = grandTotal > 0 ? (rg.total / grandTotal) * 100 : 0;
-        const barW = Math.max(4, Math.round((rg.total / maxTotal) * 100));
-        const isOn = rg.name === igState.regionName;
-        const munCount = rg.muns.length;
+        const pct = (Number(rg.Registros || 0) / grandTotal) * 100;
+        const barW = Math.max(4, Math.round((Number(rg.Registros || 0) / maxTotal) * 100));
+        const isOn = rg.Regiao === igState.regionName;
+        const munCount = Number(rg.Municipios_Ativos || 0);
         const munLabel = munCount === 1 ? "1 município" : `${munCount} municípios`;
+        let deltaHtml = `<span class="ig-region-delta neutral">sem base anterior</span>`;
+        if (rg.Delta_Pct !== null && rg.Delta_Pct !== undefined) {
+          const d = Number(rg.Delta_Pct);
+          const sign = d > 0 ? "+" : d < 0 ? "−" : "";
+          const cls = d > 0 ? "bad" : d < 0 ? "good" : "neutral";
+          deltaHtml = `<span class="ig-region-delta ${cls}">${sign}${Math.abs(d).toFixed(1).replace(".", ",")}% vs ${rg.Prev_Year}</span>`;
+        }
         return `
-          <button type="button" class="ig-region-card${isOn ? " is-active" : ""}" data-region="${esc(rg.name)}">
+          <button type="button" class="ig-region-card${isOn ? " is-active" : ""}" data-region="${esc(rg.Regiao)}">
             <div class="ig-region-top">
-              <span class="ig-region-name">${esc(rg.name)}</span>
+              <span class="ig-region-name">${esc(rg.Regiao)}</span>
               <span class="ig-region-pct">${fmtPct(pct)}</span>
             </div>
-            <div class="ig-region-val">${fmtInt(rg.total)}</div>
-            <div class="ig-region-sub">${munLabel} com registro</div>
+            <div class="ig-region-val">${fmtInt(rg.Registros)}</div>
+            <div class="ig-region-sub">${munLabel} · ${deltaHtml}</div>
             <div class="ig-region-bar"><span class="ig-region-bar-fill" style="width:${barW}%"></span></div>
           </button>`;
       })
       .join("");
 
-    const drawDetail = () => {
-      const sel = byRegion.get(igState.regionName) || regions[0];
-      const pct = grandTotal > 0 ? (sel.total / grandTotal) * 100 : 0;
-      const polos = sel.muns.slice(0, 12);
-      const chips = polos
-        .map((m) => {
-          const isSel = activeMuns.has(normMun(m.Municipio));
-          return `<button type="button" class="ig-polo-btn${isSel ? " is-active" : ""}" data-mun="${esc(m.Municipio)}">${esc(m.Municipio)} · ${fmtInt(m.Registros)}</button>`;
-        })
-        .join("");
-
-      detail.innerHTML = `
-        <div><strong>${esc(sel.name)}</strong>: ${fmtInt(sel.total)} registros (${fmtPct(pct)} do recorte) distribuídos em ${sel.muns.length} ${sel.muns.length === 1 ? "município" : "municípios"}. Clique em um polo para filtrar o painel:</div>
-        <div class="ig-polo-chips">${chips}</div>`;
-
-      detail.querySelectorAll(".ig-polo-btn").forEach((btn) => {
-        btn.addEventListener("click", () => toggleCrossFilter("muns", btn.dataset.mun));
-      });
-    };
-
     host.querySelectorAll(".ig-region-card").forEach((card) => {
       card.addEventListener("click", () => {
-        igState.regionName = card.dataset.region;
-        host.querySelectorAll(".ig-region-card").forEach((c) => {
-          c.classList.toggle("is-active", c.dataset.region === igState.regionName);
-        });
-        drawDetail();
+        const clicked = card.dataset.region;
+        igState.regionName = igState.regionName === clicked ? null : clicked;
+        renderRegionInfographic(data);
       });
     });
+  }
 
-    drawDetail();
+  function renderRegionYearsChart(regionYears) {
+    const chart = ensureChart("chart-region-years");
+    if (!chart) return;
+    const years = regionYears?.years || [];
+    const seriesList = regionYears?.series || [];
+    const palette = ["#1d4ed8", "#0e2136", "#0f766e", "#b45309", "#7c3aed", "#be123c"];
+
+    chart.setOption({
+      tooltip: {
+        trigger: "axis",
+        backgroundColor: "#0e2136",
+        borderColor: "#0e2136",
+        textStyle: { color: "#ffffff", fontSize: 12 },
+      },
+      legend: {
+        bottom: 0,
+        type: "scroll",
+        textStyle: { color: INK, fontSize: 11 },
+      },
+      grid: { left: 46, right: 16, top: 18, bottom: 44 },
+      xAxis: {
+        type: "category",
+        data: years,
+        axisLabel: { color: INK, fontSize: 11 },
+        axisLine: { lineStyle: { color: AXIS_LINE } },
+      },
+      yAxis: {
+        type: "value",
+        axisLabel: { color: INK, fontSize: 11, formatter: fmtAxis },
+        splitLine: { lineStyle: { color: GRID_LINE, type: "dashed" } },
+      },
+      series: seriesList.map((s, idx) => ({
+        name: s.name,
+        type: "line",
+        smooth: 0.2,
+        symbolSize: 6,
+        data: s.values,
+        lineStyle: { width: 2.2, color: palette[idx % palette.length] },
+        itemStyle: { color: palette[idx % palette.length] },
+      })),
+    }, true);
+  }
+
+  function renderTerritoryNaturesChart(rows) {
+    const chart = ensureChart("chart-territory-natures");
+    if (!chart) return;
+    const items = [...(rows || [])].reverse();
+    const labels = items.map((r) => titleCase(r.Natureza));
+
+    chart.setOption({
+      tooltip: {
+        trigger: "axis",
+        axisPointer: { type: "shadow" },
+        backgroundColor: "#0e2136",
+        borderColor: "#0e2136",
+        textStyle: { color: "#ffffff", fontSize: 12 },
+        valueFormatter: (v) => `${Number(v || 0).toFixed(1).replace(".", ",")}%`,
+      },
+      legend: {
+        bottom: 0,
+        textStyle: { color: INK, fontSize: 11 },
+      },
+      grid: { left: 150, right: 20, top: 14, bottom: 40 },
+      xAxis: {
+        type: "value",
+        axisLabel: { color: INK, fontSize: 11, formatter: (v) => `${v}%` },
+        splitLine: { lineStyle: { color: GRID_LINE, type: "dashed" } },
+      },
+      yAxis: {
+        type: "category",
+        data: labels,
+        axisLabel: { color: INK, fontSize: 11, width: 140, overflow: "truncate" },
+        axisLine: { lineStyle: { color: AXIS_LINE } },
+      },
+      series: [
+        {
+          name: "Capital (Manaus)",
+          type: "bar",
+          data: items.map((r) => r.Capital_Pct),
+          itemStyle: { color: PLUM, borderRadius: [0, 3, 3, 0] },
+          barMaxWidth: 12,
+        },
+        {
+          name: "Interior",
+          type: "bar",
+          data: items.map((r) => r.Interior_Pct),
+          itemStyle: { color: ACCENT, borderRadius: [0, 3, 3, 0] },
+          barMaxWidth: 12,
+        },
+      ],
+    }, true);
+
+    chart.off("click");
+    chart.on("click", (params) => {
+      const item = items[params.dataIndex];
+      if (item) toggleCrossFilter("natures", item.Natureza);
+    });
   }
 
   const CONS_NATURES = [
@@ -925,7 +1033,11 @@
           state.charts["chart-weekdays"]?.resize();
         }
         if (document.getElementById("tab-territory").classList.contains("active")) {
-          renderRegionInfographic(data.municipalities_map || data.municipalities);
+          renderRegionInfographic(data);
+          renderRegionYearsChart(data.region_years);
+          renderTerritoryNaturesChart(data.territory_natures);
+          state.charts["chart-region-years"]?.resize();
+          state.charts["chart-territory-natures"]?.resize();
         }
       }
     });
@@ -984,7 +1096,6 @@
     renderAnatomy(data);
     renderProfileInfographic(data);
     renderDynamicsInfographic(data);
-    renderTerritoryInfographic(data);
     renderMethodInfographic();
   }
 
@@ -1104,56 +1215,6 @@
       b.addEventListener("click", () => {
         igState.dynamicsStep = Number(b.dataset.step);
         renderDynamicsInfographic(data);
-      })
-    );
-  }
-
-  function renderTerritoryInfographic(data) {
-    const box = document.getElementById("ig-territory-cards");
-    const detail = document.getElementById("ig-territory-detail");
-    if (!box) return;
-    const muns = data.municipalities || [];
-    const manaus = muns.find((m) => normMun(m.Municipio) === "MANAUS");
-    const manausN = manaus ? Number(manaus.Registros || 0) : 0;
-    const interiorList = muns.filter((m) => normMun(m.Municipio) !== "MANAUS");
-    const interiorN = interiorList.reduce((s, m) => s + Number(m.Registros || 0), 0);
-    const total = Math.max(manausN + interiorN, 1);
-    const topInt = interiorList[0];
-
-    const cards = [
-      {
-        label: "Manaus (Capital)",
-        value: fmtInt(manausN),
-        pctNum: (manausN / total) * 100,
-        sub: `${fmtPct((manausN / total) * 100)} dos registros no recorte`,
-        detail: `<strong>Capital do estado.</strong> Manaus concentra ${fmtInt(manausN)} vítimas por natureza (${fmtPct((manausN / total) * 100)} do total selecionado), segundo o local do fato registrado no boletim.`,
-      },
-      {
-        label: `Interior (${interiorList.length} municípios)`,
-        value: fmtInt(interiorN),
-        pctNum: (interiorN / total) * 100,
-        sub: `${fmtPct((interiorN / total) * 100)} dos registros no recorte`,
-        detail: `<strong>Municípios do interior.</strong> Somam ${fmtInt(interiorN)} registros (${fmtPct((interiorN / total) * 100)}).${topInt ? ` Destaque para ${esc(topInt.Municipio)} (${fmtInt(topInt.Registros)}).` : ""}`,
-      },
-    ];
-
-    box.innerHTML = cards
-      .map((c, i) => {
-        const on = i === igState.territoryStep;
-        return `
-          <button type="button" class="ig-step${on ? " is-active" : ""}" data-step="${i}" aria-pressed="${on}">
-            <span class="ig-step-num">${c.label}</span>
-            <span class="ig-step-value">${c.value}</span>
-            <span class="ig-step-label">${c.sub}</span>
-            <span class="ig-meter-track"><span class="ig-meter-fill" style="width:${c.pctNum.toFixed(1)}%"></span></span>
-          </button>`;
-      })
-      .join("");
-    detail.innerHTML = cards[igState.territoryStep].detail;
-    box.querySelectorAll(".ig-step").forEach((b) =>
-      b.addEventListener("click", () => {
-        igState.territoryStep = Number(b.dataset.step);
-        renderTerritoryInfographic(data);
       })
     );
   }
@@ -1492,8 +1553,9 @@
       renderShiftsChart(data.shifts);
       renderWeekdaysChart(data.weekdays);
 
-      renderRegionInfographic(data.municipalities_map || data.municipalities);
-      renderBars("bars-muni-top", data.municipalities_map || data.municipalities, "Municipio", "Registros", k.total_by_nature, false, false, "muns");
+      renderRegionInfographic(data);
+      renderRegionYearsChart(data.region_years);
+      renderTerritoryNaturesChart(data.territory_natures);
 
       renderTables(data.municipalities, data.consolidated);
       renderConsolidatedSummary(data.consolidated);
