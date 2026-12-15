@@ -692,7 +692,7 @@ select:focus-visible {
   height: 440px;
   border-radius: 8px;
   border: 1px solid var(--border-subtle);
-  background: #f8fafc;
+  background: #eef2f6;
   margin-bottom: 12px;
   z-index: 1;
 }

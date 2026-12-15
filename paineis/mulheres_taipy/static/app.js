@@ -448,21 +448,25 @@
         center: [-4.2, -63.0],
         zoom: 5,
         minZoom: 4,
-        maxZoom: 13,
+        maxZoom: 12,
+        attributionControl: false,
       });
-      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        attribution: "&copy; OpenStreetMap contributors",
-        maxZoom: 18,
-      }).addTo(map);
       if (state.geojsonData) {
         const boundaryLayer = L.geoJSON(state.geojsonData, {
           style: {
             color: "#64748b",
             weight: 1,
-            opacity: 0.7,
-            fillOpacity: 0,
+            opacity: 0.9,
+            fillColor: "#ffffff",
+            fillOpacity: 1,
           },
-          interactive: false,
+          onEachFeature: (feature, layer) => {
+            const munName = feature.properties?.name;
+            if (!munName) return;
+            layer.on("mouseover", () => layer.setStyle({ fillColor: "#e2e8f0" }));
+            layer.on("mouseout", () => layer.setStyle({ fillColor: "#ffffff" }));
+            layer.on("click", () => toggleCrossFilter("muns", munName));
+          },
         }).addTo(map);
         state.amBounds = boundaryLayer.getBounds();
         map.fitBounds(state.amBounds, { padding: [12, 12] });
@@ -485,9 +489,9 @@
 
     const sorted = [...(rows || [])].filter((r) => r.Registros > 0).sort((a, b) => b.Registros - a.Registros);
     const totalAll = sorted.reduce((s, r) => s + Number(r.Registros || 0), 0) || 1;
-    const maxVal = Math.max(...sorted.map((r) => r.Registros), 1);
+    const maxLog = Math.max(Math.log1p(sorted[0]?.Registros || 1), 1);
     const activeMuns = new Set(state.muns.map(normMun));
-    const mode = state.mapMode || "bubbles";
+    const mode = state.mapMode || "heat";
 
     if (mode === "clusters" && typeof L.markerClusterGroup === "function") {
       const clusterGroup = L.markerClusterGroup({
@@ -526,19 +530,19 @@
 
       map.addLayer(clusterGroup);
       state.leafletLayer = clusterGroup;
-    } else {
+    } else if (mode === "seats") {
       const group = L.layerGroup();
       sorted.forEach((r, idx) => {
         const isSel = activeMuns.size > 0 && activeMuns.has(normMun(r.Municipio));
         const color = isSel ? "#b91c1c" : idx === 0 ? PLUM : idx < 5 ? ACCENT : "#0f766e";
-        const radius = Math.max(6, Math.sqrt(r.Registros / maxVal) * 28);
+        const radius = Math.max(4, Math.min(11, 3 + (Math.log1p(r.Registros) / maxLog) * 8));
         const pctStr = fmtPct((r.Registros / totalAll) * 100);
         const circle = L.circleMarker([r.Lat, r.Lon], {
           radius,
           color: "#ffffff",
-          weight: isSel ? 2.5 : 1.5,
+          weight: isSel ? 2 : 1.2,
           fillColor: color,
-          fillOpacity: activeMuns.size === 0 || isSel ? 0.86 : 0.35,
+          fillOpacity: activeMuns.size === 0 || isSel ? 0.92 : 0.35,
         });
         circle.bindTooltip(
           `<strong>${esc(r.Municipio)}</strong> (${esc(r.Regiao)})<br/>Registros: <strong>${fmtInt(r.Registros)}</strong> (${pctStr})`,
@@ -546,6 +550,41 @@
         );
         circle.on("click", () => toggleCrossFilter("muns", r.Municipio));
         group.addLayer(circle);
+      });
+      group.addTo(map);
+      state.leafletLayer = group;
+    } else {
+      const group = L.layerGroup();
+      if (typeof L.heatLayer === "function") {
+        const heatPoints = sorted.map((r) => [
+          r.Lat,
+          r.Lon,
+          Math.max(0.18, Math.log1p(r.Registros) / maxLog),
+        ]);
+        L.heatLayer(heatPoints, {
+          radius: 28,
+          blur: 22,
+          maxZoom: 9,
+          minOpacity: 0.35,
+          gradient: { 0.2: "#fef3c7", 0.55: "#f59e0b", 0.85: "#dc2626", 1.0: "#991b1b" },
+        }).addTo(group);
+      }
+      sorted.forEach((r) => {
+        const isSel = activeMuns.size > 0 && activeMuns.has(normMun(r.Municipio));
+        const pctStr = fmtPct((r.Registros / totalAll) * 100);
+        const pin = L.circleMarker([r.Lat, r.Lon], {
+          radius: isSel ? 6 : 3.5,
+          color: isSel ? "#ffffff" : "#0f172a",
+          weight: isSel ? 2 : 1,
+          fillColor: isSel ? "#b91c1c" : "#0f172a",
+          fillOpacity: isSel ? 0.95 : 0.7,
+        });
+        pin.bindTooltip(
+          `<strong>${esc(r.Municipio)}</strong> (${esc(r.Regiao)})<br/>Registros: <strong>${fmtInt(r.Registros)}</strong> (${pctStr})`,
+          { direction: "top" }
+        );
+        pin.on("click", () => toggleCrossFilter("muns", r.Municipio));
+        group.addLayer(pin);
       });
       group.addTo(map);
       state.leafletLayer = group;
