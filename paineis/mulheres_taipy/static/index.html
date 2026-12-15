@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/style.css?v=17" />
+  <link rel="stylesheet" href="/static/style.css?v=18" />
   <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
 </head>
 <body>
@@ -369,9 +369,16 @@
         </article>
         <div class="charts-grid-ratio">
           <article class="panel-card">
-            <h2>Distribuição territorial no Amazonas</h2>
+            <div class="card-header-row">
+              <h2>Distribuição territorial no Amazonas</h2>
+              <div class="map-controls" role="group" aria-label="Controles de zoom do mapa">
+                <button type="button" class="map-ctrl-btn" id="map-zoom-in" title="Aproximar">+</button>
+                <button type="button" class="map-ctrl-btn" id="map-zoom-out" title="Afastar">-</button>
+                <button type="button" class="map-ctrl-btn" id="map-zoom-reset" title="Resetar enquadramento">Resetar</button>
+              </div>
+            </div>
             <div class="echart-box echart-tall" id="chart-map"></div>
-            <p class="panel-footnote">Vítimas por natureza segundo o município do fato registrado no boletim; não representa endereço residencial da vítima.</p>
+            <p class="panel-footnote">Bolhas proporcionais ao volume por município do fato registrado (não representa endereço residencial). Clique em qualquer bolha para filtrar.</p>
           </article>
           <article class="panel-card">
             <h2>Municípios com mais registros</h2>
@@ -462,6 +469,6 @@
     </footer>
   </main>
 
-  <script src="/static/app.js?v=17"></script>
+  <script src="/static/app.js?v=18"></script>
 </body>
 </html>

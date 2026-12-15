@@ -656,6 +656,31 @@ select:focus-visible {
   height: 0;
 }
 
+.map-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.map-ctrl-btn {
+  height: 30px;
+  min-width: 30px;
+  padding: 0 10px;
+  background: #ffffff;
+  color: var(--ink-primary);
+  border: 1px solid var(--border-card);
+  border-radius: 6px;
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.map-ctrl-btn:hover {
+  background: #f1f5f9;
+  border-color: var(--navy-deep);
+}
+
 .panel-footnote {
   margin: auto 0 0 0;
   padding-top: 10px;

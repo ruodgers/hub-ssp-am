@@ -445,48 +445,59 @@
     if (!dom || dom.offsetParent === null) return;
     if (!state.geojsonLoaded) return;
     const chart = getChart("chart-map");
+    const totalAll = rows.reduce((s, r) => s + Number(r.Registros || 0), 0) || 1;
     const maxVal = Math.max(...rows.map((r) => r.Registros), 1);
     const activeMuns = new Set(state.muns.map(normMun));
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    const bubbleData = rows
-      .filter((r) => r.Registros > 0)
-      .map((r) => {
-        const c = state.centroids.get(normMun(r.Municipio)) || [r.Lon, r.Lat];
-        const isSel = activeMuns.size > 0 && activeMuns.has(normMun(r.Municipio));
-        return {
-          name: r.Municipio,
-          municipio: r.Municipio,
-          regiao: r.Regiao,
-          value: [c[0], c[1], r.Registros],
-          itemStyle: {
-            color: isSel ? "#b91c1c" : ACCENT,
-            opacity: activeMuns.size === 0 || isSel ? 0.85 : 0.35,
-            borderColor: PLUM,
-            borderWidth: isSel ? 2 : 1,
-          },
-        };
-      });
+    const sorted = [...rows].filter((r) => r.Registros > 0).sort((a, b) => b.Registros - a.Registros);
+    const toPoint = (r, idx) => {
+      const c = state.centroids.get(normMun(r.Municipio)) || [r.Lon, r.Lat];
+      const isSel = activeMuns.size > 0 && activeMuns.has(normMun(r.Municipio));
+      const baseColor = isSel ? "#b91c1c" : idx === 0 ? PLUM : idx < 5 ? ACCENT : "#0f766e";
+      return {
+        name: r.Municipio,
+        municipio: r.Municipio,
+        regiao: r.Regiao,
+        pct: (r.Registros / totalAll) * 100,
+        value: [c[0], c[1], r.Registros],
+        itemStyle: {
+          color: baseColor,
+          opacity: activeMuns.size === 0 || isSel ? 0.88 : 0.35,
+          borderColor: "#ffffff",
+          borderWidth: isSel ? 2 : 1.5,
+        },
+      };
+    };
+
+    const topData = sorted.slice(0, 3).map((r, i) => toPoint(r, i));
+    const restData = sorted.slice(3).map((r, i) => toPoint(r, i + 3));
+
+    const tooltipFormatter = (p) => {
+      const val = p.data?.value?.[2] ?? 0;
+      const pctStr = fmtPct(p.data?.pct || 0);
+      const reg = p.data?.regiao || "Amazonas";
+      return `<strong>${esc(p.name)}</strong> (${esc(reg)})<br/>Registros: <strong>${fmtInt(val)}</strong> (${pctStr})<br/><span style="color:#cbd5e1;font-size:11px">Clique para filtrar ou remover</span>`;
+    };
 
     chart.setOption({
       tooltip: {
         trigger: "item",
         backgroundColor: PLUM,
+        borderColor: PLUM,
         textStyle: { color: "#fff" },
-        formatter: (p) => {
-          const val = p.data?.value?.[2] ?? p.value ?? 0;
-          const reg = p.data?.regiao || "Amazonas";
-          return `<b>${p.name}</b> (${reg})<br/>Registros: <b>${fmtInt(val)}</b><br/><small>Clique para filtrar</small>`;
-        },
+        formatter: tooltipFormatter,
       },
       geo: {
         map: "amazonas",
         roam: true,
+        zoom: state.mapZoom || 1,
         aspectScale: 1,
         layoutCenter: ["50%", "50%"],
-        layoutSize: "92%",
+        layoutSize: "94%",
         itemStyle: {
-          areaColor: "#ffffff",
-          borderColor: "#cbd5e1",
+          areaColor: "#f8fafc",
+          borderColor: "#94a3b8",
           borderWidth: 1,
         },
         emphasis: {
@@ -495,18 +506,34 @@
       },
       series: [
         {
-          name: "Agregação municipal",
+          name: "Demais municípios",
           type: "scatter",
           coordinateSystem: "geo",
-          data: bubbleData,
-          symbolSize: (val) => Math.max(10, Math.sqrt(val[2] / maxVal) * 44),
+          data: restData,
+          symbolSize: (val) => Math.max(9, Math.sqrt(val[2] / maxVal) * 44),
           label: {
             show: true,
             position: "top",
             color: INK,
             fontSize: 11,
+            fontWeight: 600,
+            formatter: (p) => (p.data.value[2] >= maxVal * 0.025 ? p.name : ""),
+          },
+        },
+        {
+          name: "Principais municípios",
+          type: reduceMotion ? "scatter" : "effectScatter",
+          coordinateSystem: "geo",
+          data: topData,
+          rippleEffect: { scale: 2.2, brushType: "stroke", period: 4 },
+          symbolSize: (val) => Math.max(14, Math.sqrt(val[2] / maxVal) * 48),
+          label: {
+            show: true,
+            position: "top",
+            color: INK,
+            fontSize: 12,
             fontWeight: 700,
-            formatter: (p) => (p.data.value[2] >= maxVal * 0.03 ? p.name : ""),
+            formatter: (p) => `${p.name} (${fmtInt(p.data.value[2])})`,
           },
         },
       ],
@@ -1415,6 +1442,17 @@
     document.getElementById("btn-export-muni").addEventListener("click", () => {
       window.location.href = `/api/export/municipalities.csv?${buildQuery()}`;
     });
+
+    const zoomMap = (factor, reset = false) => {
+      state.mapZoom = reset ? 1 : Math.min(4, Math.max(0.8, (state.mapZoom || 1) * factor));
+      const c = state.charts["chart-map"];
+      if (c) {
+        c.setOption({ geo: { zoom: state.mapZoom, ...(reset ? { center: undefined } : {}) } });
+      }
+    };
+    document.getElementById("map-zoom-in").addEventListener("click", () => zoomMap(1.35));
+    document.getElementById("map-zoom-out").addEventListener("click", () => zoomMap(0.75));
+    document.getElementById("map-zoom-reset").addEventListener("click", () => zoomMap(1, true));
 
     document.getElementById("btn-export-consolidated").addEventListener("click", () => {
       window.location.href = "/api/export/consolidated.csv";
