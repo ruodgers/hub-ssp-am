@@ -21,6 +21,7 @@
 
 html {
   overflow-x: clip;
+  overflow-y: auto;
 }
 
 body {
@@ -894,16 +895,13 @@ select:focus-visible {
   color: var(--ink-muted);
 }
 
-/* Tabelas sem barra de rolagem interna no desktop */
+/* Tabelas com rolagem interna limpa */
 .table-wrap {
-  overflow: visible;
+  max-height: 360px;
+  overflow: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
   margin-bottom: 12px;
-}
-
-@media (max-width: 960px) {
-  .table-wrap {
-    overflow-x: auto;
-  }
 }
 
 table {
@@ -1005,8 +1003,14 @@ tr.row-selected {
 .acc p {
   margin: 8px 0 0 0;
   font-size: 0.875rem;
-  line-height: 1.55;
+  line-height: 1.6;
   color: var(--ink-secondary);
+}
+
+.acc a {
+  color: var(--accent-blue);
+  font-weight: 600;
+  text-decoration: underline;
 }
 
 /* Infográficos interativos (ponte narrativa) */

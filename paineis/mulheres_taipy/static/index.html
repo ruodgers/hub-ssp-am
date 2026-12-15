@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/style.css?v=15" />
+  <link rel="stylesheet" href="/static/style.css?v=17" />
   <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
 </head>
 <body>
@@ -256,6 +256,7 @@
         <button type="button" class="tab-btn" data-tab="profile">Perfil e completude</button>
         <button type="button" class="tab-btn" data-tab="dynamics">Dinâmica e heatmap</button>
         <button type="button" class="tab-btn" data-tab="territory">Território e mapa</button>
+        <button type="button" class="tab-btn" data-tab="methodology">Metodologia e notas</button>
       </nav>
 
       <!-- Visão geral -->
@@ -396,58 +397,64 @@
       </section>
 
       <!-- Metodologia e LGPD -->
-    </section>
+      <!-- Metodologia e notas de leitura (aba separada) -->
+      <section class="tab-panel" id="tab-methodology">
+        <article class="panel-card ig-card" style="margin-bottom:18px;">
+          <h2>Do boletim de ocorrência ao painel público</h2>
+          <div class="ig-anatomy" id="ig-method-cards"></div>
+          <div class="ig-detail" id="ig-method-detail" aria-live="polite"></div>
+          <p class="panel-footnote">Clique em cada etapa para consultar os critérios de filtragem, deduplicação e anonimização.</p>
+        </article>
 
-    <!-- Metodologia e LGPD fixa na base em todas as abas -->
-    <section class="methodology-section" id="methodology-section" aria-label="Metodologia e LGPD">
-      <h2 class="section-heading">Metodologia e privacidade (LGPD)</h2>
-      <article class="panel-card ig-card" style="margin-bottom:18px;">
-        <h2>Do boletim de ocorrência ao painel público</h2>
-        <div class="ig-anatomy" id="ig-method-cards"></div>
-        <div class="ig-detail" id="ig-method-detail" aria-live="polite"></div>
-        <p class="panel-footnote">Clique em cada etapa para consultar os critérios de filtragem, deduplicação e anonimização.</p>
-      </article>
-      <div class="method-grid">
-        <article class="method-card">
-          <h3>Quem entra</h3>
-          <p>Vítimas do sexo feminino, marcação da Lei Maria da Penha e casos consumados. Todas as idades.</p>
-        </article>
-        <article class="method-card">
-          <h3>Como conta</h3>
-          <p>Uma vítima por grupo de natureza no período e território selecionados. Boletins distintos não geram automaticamente novas vítimas.</p>
-        </article>
-        <article class="method-card">
-          <h3>Qual período</h3>
-          <p>A consulta utiliza a data do fato. Os meses escolhidos são aplicados separadamente a cada ano selecionado.</p>
-        </article>
-      </div>
+        <div class="method-grid">
+          <article class="method-card">
+            <h3>Quem entra</h3>
+            <p>Vítimas do sexo feminino, marcação da Lei Maria da Penha e casos consumados. Todas as idades.</p>
+          </article>
+          <article class="method-card">
+            <h3>Como conta</h3>
+            <p>Uma vítima por grupo de natureza no período e território selecionados. Boletins diferentes não geram automaticamente novas vítimas.</p>
+          </article>
+          <article class="method-card">
+            <h3>Qual período</h3>
+            <p>A consulta usa a data do fato. Os meses escolhidos são aplicados separadamente a cada ano selecionado.</p>
+          </article>
+        </div>
 
-      <div class="accordions">
-        <details class="acc">
-          <summary>1. Unidade de contagem e repetições</summary>
-          <p>O cartão principal conta mulheres distintas no recorte e a medida complementar por natureza conta combinações distintas de vítima e grupo de natureza. A mesma mulher pode aparecer em dois municípios ou vários meses; por isso, somar partes pode superar o total recalculado.</p>
-        </details>
-        <details class="acc">
-          <summary>2. Filtros e exclusões</summary>
-          <p>Seleciona vítimas humanas do sexo feminino, marcação Lei Maria da Penha e natureza consumada, sem inferir violência doméstica apenas pela delegacia. Retira classificações atípicas e mortes violentas criminosas (divulgadas em painel próprio).</p>
-        </details>
-        <details class="acc">
-          <summary>3. Idade e proteção de meninas e adolescentes</summary>
-          <p>A Lei Maria da Penha abrange todas as idades. As faixas incluem meninas e adolescentes (0 a 17 anos), adultas e idosas. Valores ausentes ou inválidos permanecem em "Não informado" sem excluir a vítima da contagem principal.</p>
-        </details>
-        <details class="acc">
-          <summary>4. Perfil, preenchimento e privacidade</summary>
-          <p>Quando há múltiplos registros no recorte, prevalece a data do fato mais recente. Os arquivos disponíveis utilizam códigos anônimos sem nomes, documentos, relatos, logradouros ou números de boletim.</p>
-        </details>
-        <details class="acc">
-          <summary>5. Cobertura e comparações entre anos</summary>
-          <p>Base de jan/2022 a nov/2026. O cartão de variação compara apenas meses cobertos por todos os anos selecionados (ao incluir 2026, dezembro é retirado dos anos comparados). Dados sujeitos a atualização e retificação.</p>
-        </details>
-        <details class="acc">
-          <summary>6. Fontes e referências legais</summary>
-          <p>Fonte: Sinesp PPE · CIESP / SEAGI / SSP-AM. Referências legais: Lei Maria da Penha (Lei nº 11.340/2006), Estatuto da Criança e do Adolescente (Lei nº 8.069/1990) e Estatuto da Pessoa Idosa (Lei nº 10.741/2003).</p>
-        </details>
-      </div>
+        <div class="accordions">
+          <details class="acc" open>
+            <summary>Unidade de contagem e repetições</summary>
+            <p>O cartão principal conta mulheres distintas no recorte. A medida complementar por natureza identifica combinações distintas de vítima e grupo de natureza. Uma mulher com vários registros de lesão corporal no recorte conta uma vez nessa natureza; se também aparece em injúria, conta uma vez em cada grupo. O indicador "Mulheres identificadas" considera a pessoa uma única vez, independentemente do número de naturezas. A contagem é refeita para cada consulta.</p>
+            <p>A mesma mulher pode aparecer em dois municípios ou em vários meses. O total estadual e o total do período são recalculados; a soma das partes pode ser maior. A identificação entre boletins usa nomes padronizados e compatibilidade de idade, com cadastro de chaves mantido no processamento interno. Não equivale a identificação civil comprovada: homônimas, grafias diferentes e erros de idade podem afetar o resultado.</p>
+          </details>
+          <details class="acc">
+            <summary>Filtros e exclusões</summary>
+            <p>São selecionadas vítimas humanas do sexo feminino, com indicação de aplicação da Lei Maria da Penha e natureza consumada. Não se infere sexo ou violência doméstica somente pela delegacia. Retiram-se classificações atípicas ou acessórias identificadas na rotina, vítimas não humanas e mortes violentas criminosas divulgadas em painel próprio, incluindo modalidades com resultado morte no detalhamento da natureza. A exclusão de uma classificação não elimina outras naturezas válidas do boletim.</p>
+            <p>O agrupamento usa GRUPO_NATUREZA do Sinesp DW. Classificações de nomes semelhantes não foram fundidas automaticamente. Vínculos imprecisos entre pessoa e natureza na origem podem demandar revisão. Não foi feita leitura individual de todos os relatos.</p>
+          </details>
+          <details class="acc">
+            <summary>Idade e proteção de meninas e adolescentes</summary>
+            <p>A Lei Maria da Penha pode abranger mulheres de todas as idades no contexto de violência doméstica e familiar. A idade é a informada no cadastro policial e não comprova a idade no episódio original. Pessoas adultas podem comunicar violência antiga. A classificação vinculada ao ECA, sozinha, não comprova que a vítima seja menor de idade.</p>
+            <p>As faixas utilizadas são 0 a 11, 12 a 17, 18 a 29, 30 a 44, 45 a 59 e 60 anos ou mais. Valores ausentes, negativos ou superiores a 120 anos são tratados como não informados para o perfil; não excluem automaticamente a vítima da contagem principal.</p>
+          </details>
+          <details class="acc">
+            <summary>Perfil, preenchimento e categorias</summary>
+            <p>Nos gráficos de perfil, cada mulher é atribuída a uma categoria por característica, usando a linha de data do fato mais recente entre as selecionadas. Em empate, mantém-se a primeira linha na ordem de processamento. Assim, o perfil não mistura idades e profissões de episódios diferentes para contar a mesma mulher duas vezes. Não informado, não se aplica e códigos inválidos são reunidos na categoria de ausência de informação. Informações ausentes podem ser complementadas quando descritas de forma explícita no boletim, preservando os dados originalmente preenchidos.</p>
+            <p>As características do fato usam contagem distinta de vítima e natureza por categoria e podem ter sobreposição entre categorias. As barras exibem as categorias mais frequentes; o arquivo de download contém todas as categorias retornadas. Profissões com menos de cinco mulheres são agrupadas para reduzir exposição em categorias raras.</p>
+          </details>
+          <details class="acc">
+            <summary>Cobertura, comparações e atualização</summary>
+            <p>Base de fatos de janeiro de 2022 a novembro de 2026, a partir das cinco exportações anuais fornecidas. Em 2022 a 2025, datas do fato e registro estão restritas ao respectivo ano nas extrações, portanto fatos comunicados apenas em anos posteriores podem não constar. A base de 2026 termina em novembro. Ausência de cobertura não significa ausência de vítimas.</p>
+            <p>O cartão de variação compara mulheres identificadas. Com dois anos consecutivos selecionados, compara o mais recente com o anterior; com um ano, compara com o anterior disponível na série. Em seleções com vários anos, a comparação usa apenas meses cobertos por todos. Se 2026 estiver incluído, dezembro é retirado dos anos comparados. Todos os municípios e naturezas selecionados participam do mesmo cálculo, sem somar pessoas repetidas. Os dados são registros policiais sujeitos a atualização e retificação; mudanças de preenchimento e de comunicação dos fatos também podem influenciar a série.</p>
+          </details>
+          <details class="acc">
+            <summary>Fontes, referências e privacidade</summary>
+            <p>Fonte: Sinesp PPE, exportado via Sinesp DW/MCP. Tratamento estatístico conforme rotina CIESP para contagem por vítima e grupo de natureza. Referência metodológica: Catálogo de Classificação Criminal do Amazonas, unidades de contagem. Os dados deste painel resultam do tratamento das bases fornecidas pelo CIESP e estão sujeitos às revisões institucionais.</p>
+            <p>Referências legais: <a href="https://www.planalto.gov.br/ccivil_03/_ato2004-2006/2006/lei/l11340.htm" target="_blank" rel="noopener">Lei Maria da Penha</a>; <a href="https://www.planalto.gov.br/ccivil_03/leis/l8069.htm" target="_blank" rel="noopener">Estatuto da Criança e do Adolescente</a>; <a href="https://www.planalto.gov.br/ccivil_03/leis/2003/l10.741.htm" target="_blank" rel="noopener">Estatuto da Pessoa Idosa</a>.</p>
+            <p>Os gráficos apresentam resultados agregados. O download disponibiliza a base detalhada do recorte, com campos de perfil, natureza, datas e características da ocorrência. Nomes, documentos, relatos, logradouros, coordenadas, números de boletim e identificadores originais de pessoas não são incluídos. Códigos anônimos gerados para cada arquivo preservam a contagem por vítima e por vítima e natureza, sem vínculo público com o cadastro nominal. Não há conexão em tempo real ao Sinesp.</p>
+          </details>
+        </div>
+      </section>
     </section>
 
     <footer class="utility-footer">
@@ -455,6 +462,6 @@
     </footer>
   </main>
 
-  <script src="/static/app.js?v=15"></script>
+  <script src="/static/app.js?v=17"></script>
 </body>
 </html>

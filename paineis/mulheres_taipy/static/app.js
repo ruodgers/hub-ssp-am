@@ -1326,7 +1326,7 @@
       renderWeekdaysChart(data.weekdays);
 
       renderMapChart(data.municipalities_map || data.municipalities);
-      renderBars("bars-muni-top", (data.municipalities_map || data.municipalities).slice(0, 12), "Municipio", "Registros", k.total_by_nature, false, false, "muns");
+      renderBars("bars-muni-top", data.municipalities_map || data.municipalities, "Municipio", "Registros", k.total_by_nature, false, false, "muns");
 
       renderTables(data.municipalities, data.consolidated);
       renderConsolidatedSummary(data.consolidated);
