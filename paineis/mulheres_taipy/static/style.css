@@ -942,7 +942,20 @@ tr.row-selected {
   font-weight: 700;
 }
 
-/* Metodologia */
+/* Metodologia fixa na base */
+.methodology-section {
+  margin-top: 26px;
+  padding-top: 22px;
+  border-top: 1px solid var(--border-card);
+}
+
+.section-heading {
+  margin: 0 0 16px 0;
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--navy-deep);
+}
+
 .method-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

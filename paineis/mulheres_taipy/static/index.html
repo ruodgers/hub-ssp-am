@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/style.css?v=14" />
+  <link rel="stylesheet" href="/static/style.css?v=15" />
   <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
 </head>
 <body>
@@ -256,7 +256,6 @@
         <button type="button" class="tab-btn" data-tab="profile">Perfil e completude</button>
         <button type="button" class="tab-btn" data-tab="dynamics">Dinâmica e heatmap</button>
         <button type="button" class="tab-btn" data-tab="territory">Território e mapa</button>
-        <button type="button" class="tab-btn" data-tab="methodology">Metodologia e LGPD</button>
       </nav>
 
       <!-- Visão geral -->
@@ -397,55 +396,58 @@
       </section>
 
       <!-- Metodologia e LGPD -->
-      <section class="tab-panel" id="tab-methodology">
-        <article class="panel-card ig-card" style="margin-bottom:18px;">
-          <h2>Do boletim de ocorrência ao painel público</h2>
-          <div class="ig-anatomy" id="ig-method-cards"></div>
-          <div class="ig-detail" id="ig-method-detail" aria-live="polite"></div>
-          <p class="panel-footnote">Clique em cada etapa para consultar os critérios de filtragem, deduplicação e anonimização.</p>
-        </article>
-        <div class="method-grid">
-          <article class="method-card">
-            <h3>Quem entra</h3>
-            <p>Vítimas do sexo feminino, marcação da Lei Maria da Penha e casos consumados. Todas as idades.</p>
-          </article>
-          <article class="method-card">
-            <h3>Como conta</h3>
-            <p>Uma vítima por grupo de natureza no período e território selecionados. Boletins distintos não geram automaticamente novas vítimas.</p>
-          </article>
-          <article class="method-card">
-            <h3>Qual período</h3>
-            <p>A consulta utiliza a data do fato. Os meses escolhidos são aplicados separadamente a cada ano selecionado.</p>
-          </article>
-        </div>
+    </section>
 
-        <div class="accordions">
-          <details class="acc">
-            <summary>1. Unidade de contagem e repetições</summary>
-            <p>O cartão principal conta mulheres distintas no recorte e a medida complementar por natureza conta combinações distintas de vítima e grupo de natureza. A mesma mulher pode aparecer em dois municípios ou vários meses; por isso, somar partes pode superar o total recalculado.</p>
-          </details>
-          <details class="acc">
-            <summary>2. Filtros e exclusões</summary>
-            <p>Seleciona vítimas humanas do sexo feminino, marcação Lei Maria da Penha e natureza consumada, sem inferir violência doméstica apenas pela delegacia. Retira classificações atípicas e mortes violentas criminosas (divulgadas em painel próprio).</p>
-          </details>
-          <details class="acc">
-            <summary>3. Idade e proteção de meninas e adolescentes</summary>
-            <p>A Lei Maria da Penha abrange todas as idades. As faixas incluem meninas e adolescentes (0 a 17 anos), adultas e idosas. Valores ausentes ou inválidos permanecem em "Não informado" sem excluir a vítima da contagem principal.</p>
-          </details>
-          <details class="acc">
-            <summary>4. Perfil, preenchimento e privacidade</summary>
-            <p>Quando há múltiplos registros no recorte, prevalece a data do fato mais recente. Os arquivos disponíveis utilizam códigos anônimos sem nomes, documentos, relatos, logradouros ou números de boletim.</p>
-          </details>
-          <details class="acc">
-            <summary>5. Cobertura e comparações entre anos</summary>
-            <p>Base de jan/2022 a nov/2026. O cartão de variação compara apenas meses cobertos por todos os anos selecionados (ao incluir 2026, dezembro é retirado dos anos comparados). Dados sujeitos a atualização e retificação.</p>
-          </details>
-          <details class="acc">
-            <summary>6. Fontes e referências legais</summary>
-            <p>Fonte: Sinesp PPE · CIESP / SEAGI / SSP-AM. Referências legais: Lei Maria da Penha (Lei nº 11.340/2006), Estatuto da Criança e do Adolescente (Lei nº 8.069/1990) e Estatuto da Pessoa Idosa (Lei nº 10.741/2003).</p>
-          </details>
-        </div>
-      </section>
+    <!-- Metodologia e LGPD fixa na base em todas as abas -->
+    <section class="methodology-section" id="methodology-section" aria-label="Metodologia e LGPD">
+      <h2 class="section-heading">Metodologia e privacidade (LGPD)</h2>
+      <article class="panel-card ig-card" style="margin-bottom:18px;">
+        <h2>Do boletim de ocorrência ao painel público</h2>
+        <div class="ig-anatomy" id="ig-method-cards"></div>
+        <div class="ig-detail" id="ig-method-detail" aria-live="polite"></div>
+        <p class="panel-footnote">Clique em cada etapa para consultar os critérios de filtragem, deduplicação e anonimização.</p>
+      </article>
+      <div class="method-grid">
+        <article class="method-card">
+          <h3>Quem entra</h3>
+          <p>Vítimas do sexo feminino, marcação da Lei Maria da Penha e casos consumados. Todas as idades.</p>
+        </article>
+        <article class="method-card">
+          <h3>Como conta</h3>
+          <p>Uma vítima por grupo de natureza no período e território selecionados. Boletins distintos não geram automaticamente novas vítimas.</p>
+        </article>
+        <article class="method-card">
+          <h3>Qual período</h3>
+          <p>A consulta utiliza a data do fato. Os meses escolhidos são aplicados separadamente a cada ano selecionado.</p>
+        </article>
+      </div>
+
+      <div class="accordions">
+        <details class="acc">
+          <summary>1. Unidade de contagem e repetições</summary>
+          <p>O cartão principal conta mulheres distintas no recorte e a medida complementar por natureza conta combinações distintas de vítima e grupo de natureza. A mesma mulher pode aparecer em dois municípios ou vários meses; por isso, somar partes pode superar o total recalculado.</p>
+        </details>
+        <details class="acc">
+          <summary>2. Filtros e exclusões</summary>
+          <p>Seleciona vítimas humanas do sexo feminino, marcação Lei Maria da Penha e natureza consumada, sem inferir violência doméstica apenas pela delegacia. Retira classificações atípicas e mortes violentas criminosas (divulgadas em painel próprio).</p>
+        </details>
+        <details class="acc">
+          <summary>3. Idade e proteção de meninas e adolescentes</summary>
+          <p>A Lei Maria da Penha abrange todas as idades. As faixas incluem meninas e adolescentes (0 a 17 anos), adultas e idosas. Valores ausentes ou inválidos permanecem em "Não informado" sem excluir a vítima da contagem principal.</p>
+        </details>
+        <details class="acc">
+          <summary>4. Perfil, preenchimento e privacidade</summary>
+          <p>Quando há múltiplos registros no recorte, prevalece a data do fato mais recente. Os arquivos disponíveis utilizam códigos anônimos sem nomes, documentos, relatos, logradouros ou números de boletim.</p>
+        </details>
+        <details class="acc">
+          <summary>5. Cobertura e comparações entre anos</summary>
+          <p>Base de jan/2022 a nov/2026. O cartão de variação compara apenas meses cobertos por todos os anos selecionados (ao incluir 2026, dezembro é retirado dos anos comparados). Dados sujeitos a atualização e retificação.</p>
+        </details>
+        <details class="acc">
+          <summary>6. Fontes e referências legais</summary>
+          <p>Fonte: Sinesp PPE · CIESP / SEAGI / SSP-AM. Referências legais: Lei Maria da Penha (Lei nº 11.340/2006), Estatuto da Criança e do Adolescente (Lei nº 8.069/1990) e Estatuto da Pessoa Idosa (Lei nº 10.741/2003).</p>
+        </details>
+      </div>
     </section>
 
     <footer class="utility-footer">
@@ -453,6 +455,6 @@
     </footer>
   </main>
 
-  <script src="/static/app.js?v=14"></script>
+  <script src="/static/app.js?v=15"></script>
 </body>
 </html>
