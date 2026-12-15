@@ -440,105 +440,119 @@
     });
   }
 
+  function ensureLeafletMap() {
+    const dom = document.getElementById("leaflet-map");
+    if (!dom || typeof L === "undefined") return null;
+    if (!state.leafletMap) {
+      const map = L.map(dom, {
+        center: [-4.2, -63.0],
+        zoom: 5,
+        minZoom: 4,
+        maxZoom: 13,
+      });
+      L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
+        attribution: "&copy; OpenStreetMap &copy; CARTO",
+        subdomains: "abcd",
+        maxZoom: 19,
+      }).addTo(map);
+      if (state.geojsonData) {
+        const boundaryLayer = L.geoJSON(state.geojsonData, {
+          style: {
+            color: "#64748b",
+            weight: 1,
+            opacity: 0.7,
+            fillOpacity: 0,
+          },
+          interactive: false,
+        }).addTo(map);
+        state.amBounds = boundaryLayer.getBounds();
+        map.fitBounds(state.amBounds, { padding: [12, 12] });
+      }
+      state.leafletMap = map;
+    }
+    return state.leafletMap;
+  }
+
   function renderMapChart(rows) {
-    const dom = document.getElementById("chart-map");
+    const dom = document.getElementById("leaflet-map");
     if (!dom || dom.offsetParent === null) return;
-    if (!state.geojsonLoaded) return;
-    const chart = getChart("chart-map");
-    const totalAll = rows.reduce((s, r) => s + Number(r.Registros || 0), 0) || 1;
-    const maxVal = Math.max(...rows.map((r) => r.Registros), 1);
+    const map = ensureLeafletMap();
+    if (!map) return;
+
+    if (state.leafletLayer) {
+      map.removeLayer(state.leafletLayer);
+      state.leafletLayer = null;
+    }
+
+    const sorted = [...(rows || [])].filter((r) => r.Registros > 0).sort((a, b) => b.Registros - a.Registros);
+    const totalAll = sorted.reduce((s, r) => s + Number(r.Registros || 0), 0) || 1;
+    const maxVal = Math.max(...sorted.map((r) => r.Registros), 1);
     const activeMuns = new Set(state.muns.map(normMun));
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const mode = state.mapMode || "bubbles";
 
-    const sorted = [...rows].filter((r) => r.Registros > 0).sort((a, b) => b.Registros - a.Registros);
-    const toPoint = (r, idx) => {
-      const c = state.centroids.get(normMun(r.Municipio)) || [r.Lon, r.Lat];
-      const isSel = activeMuns.size > 0 && activeMuns.has(normMun(r.Municipio));
-      const baseColor = isSel ? "#b91c1c" : idx === 0 ? PLUM : idx < 5 ? ACCENT : "#0f766e";
-      return {
-        name: r.Municipio,
-        municipio: r.Municipio,
-        regiao: r.Regiao,
-        pct: (r.Registros / totalAll) * 100,
-        value: [c[0], c[1], r.Registros],
-        itemStyle: {
-          color: baseColor,
-          opacity: activeMuns.size === 0 || isSel ? 0.88 : 0.35,
-          borderColor: "#ffffff",
-          borderWidth: isSel ? 2 : 1.5,
+    if (mode === "clusters" && typeof L.markerClusterGroup === "function") {
+      const clusterGroup = L.markerClusterGroup({
+        maxClusterRadius: 55,
+        spiderfyOnMaxZoom: true,
+        showCoverageOnHover: false,
+        iconCreateFunction: (cluster) => {
+          const sum = cluster.getAllChildMarkers().reduce((acc, m) => acc + (m.options.registros || 0), 0);
+          const size = sum >= 10000 ? 48 : sum >= 1000 ? 42 : 36;
+          return L.divIcon({
+            html: `<div class="am-cluster-badge">${fmtInt(sum)}</div>`,
+            className: "am-cluster-icon",
+            iconSize: L.point(size, size),
+          });
         },
-      };
-    };
+      });
 
-    const topData = sorted.slice(0, 3).map((r, i) => toPoint(r, i));
-    const restData = sorted.slice(3).map((r, i) => toPoint(r, i + 3));
+      sorted.forEach((r) => {
+        const isSel = activeMuns.size > 0 && activeMuns.has(normMun(r.Municipio));
+        const pctStr = fmtPct((r.Registros / totalAll) * 100);
+        const marker = L.marker([r.Lat, r.Lon], {
+          registros: r.Registros,
+          icon: L.divIcon({
+            html: `<div class="am-cluster-badge" style="background:${isSel ? "#b91c1c" : "#1d4ed8"};font-size:11px">${fmtInt(r.Registros)}</div>`,
+            className: "am-cluster-icon",
+            iconSize: L.point(34, 34),
+          }),
+        });
+        marker.bindTooltip(
+          `<strong>${esc(r.Municipio)}</strong> (${esc(r.Regiao)})<br/>Registros: <strong>${fmtInt(r.Registros)}</strong> (${pctStr})`,
+          { direction: "top" }
+        );
+        marker.on("click", () => toggleCrossFilter("muns", r.Municipio));
+        clusterGroup.addLayer(marker);
+      });
 
-    const tooltipFormatter = (p) => {
-      const val = p.data?.value?.[2] ?? 0;
-      const pctStr = fmtPct(p.data?.pct || 0);
-      const reg = p.data?.regiao || "Amazonas";
-      return `<strong>${esc(p.name)}</strong> (${esc(reg)})<br/>Registros: <strong>${fmtInt(val)}</strong> (${pctStr})<br/><span style="color:#cbd5e1;font-size:11px">Clique para filtrar ou remover</span>`;
-    };
+      map.addLayer(clusterGroup);
+      state.leafletLayer = clusterGroup;
+    } else {
+      const group = L.layerGroup();
+      sorted.forEach((r, idx) => {
+        const isSel = activeMuns.size > 0 && activeMuns.has(normMun(r.Municipio));
+        const color = isSel ? "#b91c1c" : idx === 0 ? PLUM : idx < 5 ? ACCENT : "#0f766e";
+        const radius = Math.max(6, Math.sqrt(r.Registros / maxVal) * 28);
+        const pctStr = fmtPct((r.Registros / totalAll) * 100);
+        const circle = L.circleMarker([r.Lat, r.Lon], {
+          radius,
+          color: "#ffffff",
+          weight: isSel ? 2.5 : 1.5,
+          fillColor: color,
+          fillOpacity: activeMuns.size === 0 || isSel ? 0.86 : 0.35,
+        });
+        circle.bindTooltip(
+          `<strong>${esc(r.Municipio)}</strong> (${esc(r.Regiao)})<br/>Registros: <strong>${fmtInt(r.Registros)}</strong> (${pctStr})`,
+          { direction: "top" }
+        );
+        circle.on("click", () => toggleCrossFilter("muns", r.Municipio));
+        group.addLayer(circle);
+      });
+      group.addTo(map);
+      state.leafletLayer = group;
+    }
 
-    chart.setOption({
-      tooltip: {
-        trigger: "item",
-        backgroundColor: PLUM,
-        borderColor: PLUM,
-        textStyle: { color: "#fff" },
-        formatter: tooltipFormatter,
-      },
-      geo: {
-        map: "amazonas",
-        roam: true,
-        zoom: state.mapZoom || 1,
-        aspectScale: 1,
-        layoutCenter: ["50%", "50%"],
-        layoutSize: "94%",
-        itemStyle: {
-          areaColor: "#f8fafc",
-          borderColor: "#94a3b8",
-          borderWidth: 1,
-        },
-        emphasis: {
-          disabled: true,
-        },
-      },
-      series: [
-        {
-          name: "Demais municípios",
-          type: "scatter",
-          coordinateSystem: "geo",
-          data: restData,
-          symbolSize: (val) => Math.max(9, Math.sqrt(val[2] / maxVal) * 44),
-          label: {
-            show: true,
-            position: "top",
-            color: INK,
-            fontSize: 11,
-            fontWeight: 600,
-            formatter: (p) => (p.data.value[2] >= maxVal * 0.025 ? p.name : ""),
-          },
-        },
-        {
-          name: "Principais municípios",
-          type: reduceMotion ? "scatter" : "effectScatter",
-          coordinateSystem: "geo",
-          data: topData,
-          rippleEffect: { scale: 2.2, brushType: "stroke", period: 4 },
-          symbolSize: (val) => Math.max(14, Math.sqrt(val[2] / maxVal) * 48),
-          label: {
-            show: true,
-            position: "top",
-            color: INK,
-            fontSize: 12,
-            fontWeight: 700,
-            formatter: (p) => `${p.name} (${fmtInt(p.data.value[2])})`,
-          },
-        },
-      ],
-    }, true);
-    chart.resize();
+    setTimeout(() => map.invalidateSize(), 60);
   }
 
   const CONS_NATURES = [
@@ -1443,16 +1457,26 @@
       window.location.href = `/api/export/municipalities.csv?${buildQuery()}`;
     });
 
-    const zoomMap = (factor, reset = false) => {
-      state.mapZoom = reset ? 1 : Math.min(4, Math.max(0.8, (state.mapZoom || 1) * factor));
-      const c = state.charts["chart-map"];
-      if (c) {
-        c.setOption({ geo: { zoom: state.mapZoom, ...(reset ? { center: undefined } : {}) } });
-      }
-    };
-    document.getElementById("map-zoom-in").addEventListener("click", () => zoomMap(1.35));
-    document.getElementById("map-zoom-out").addEventListener("click", () => zoomMap(0.75));
-    document.getElementById("map-zoom-reset").addEventListener("click", () => zoomMap(1, true));
+    document.querySelectorAll("[data-map-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-map-mode]").forEach((b) => b.classList.remove("is-active"));
+        btn.classList.add("is-active");
+        state.mapMode = btn.dataset.mapMode;
+        if (state.lastData) {
+          renderMapChart(state.lastData.municipalities_map || state.lastData.municipalities);
+        }
+      });
+    });
+
+    document.getElementById("map-fit-am").addEventListener("click", () => {
+      const m = state.leafletMap;
+      if (m && state.amBounds) m.fitBounds(state.amBounds, { padding: [12, 12] });
+    });
+
+    document.getElementById("map-focus-manaus").addEventListener("click", () => {
+      const m = state.leafletMap;
+      if (m) m.setView([-3.119, -60.0217], 9);
+    });
 
     document.getElementById("btn-export-consolidated").addEventListener("click", () => {
       window.location.href = "/api/export/consolidated.csv";
@@ -1460,6 +1484,7 @@
 
     window.addEventListener("resize", () => {
       Object.values(state.charts).forEach((c) => c.resize());
+      state.leafletMap?.invalidateSize();
     });
   }
 
@@ -1468,8 +1493,7 @@
     state.meta = await metaRes.json();
     if (geoRes.ok) {
       const geojson = await geoRes.json();
-      echarts.registerMap("amazonas", geojson);
-      computeGeoCentroids(geojson);
+      state.geojsonData = geojson;
       state.geojsonLoaded = true;
     }
     state.years = [...state.meta.default_years];

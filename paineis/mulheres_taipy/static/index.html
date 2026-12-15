@@ -7,8 +7,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/style.css?v=18" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+  <link rel="stylesheet" href="/static/style.css?v=19" />
   <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 </head>
 <body>
   <header class="ssp-topbar">
@@ -371,19 +375,20 @@
           <article class="panel-card">
             <div class="card-header-row">
               <h2>Distribuição territorial no Amazonas</h2>
-              <div class="map-controls" role="group" aria-label="Controles de zoom do mapa">
-                <button type="button" class="map-ctrl-btn" id="map-zoom-in" title="Aproximar">+</button>
-                <button type="button" class="map-ctrl-btn" id="map-zoom-out" title="Afastar">-</button>
-                <button type="button" class="map-ctrl-btn" id="map-zoom-reset" title="Resetar enquadramento">Resetar</button>
+              <div class="map-controls" role="group" aria-label="Controles do mapa">
+                <button type="button" class="map-ctrl-btn is-active" id="map-mode-bubbles" data-map-mode="bubbles">Bolhas</button>
+                <button type="button" class="map-ctrl-btn" id="map-mode-clusters" data-map-mode="clusters">Clusters</button>
+                <button type="button" class="map-ctrl-btn" id="map-fit-am" title="Enquadrar todo o Amazonas">Estado</button>
+                <button type="button" class="map-ctrl-btn" id="map-focus-manaus" title="Aproximar em Manaus">Manaus</button>
               </div>
             </div>
-            <div class="echart-box echart-tall" id="chart-map"></div>
-            <p class="panel-footnote">Bolhas proporcionais ao volume por município do fato registrado (não representa endereço residencial). Clique em qualquer bolha para filtrar.</p>
+            <div id="leaflet-map" class="leaflet-box"></div>
+            <p class="panel-footnote">Município do fato registrado no boletim de ocorrência.</p>
           </article>
           <article class="panel-card">
             <h2>Municípios com mais registros</h2>
             <div class="bars-list" id="bars-muni-top"></div>
-            <p class="panel-footnote">12 principais municípios segundo o local do fato registrado.</p>
+            <p class="panel-footnote">Municípios com registros no recorte selecionado.</p>
           </article>
         </div>
         <article class="panel-card">
@@ -469,6 +474,6 @@
     </footer>
   </main>
 
-  <script src="/static/app.js?v=18"></script>
+  <script src="/static/app.js?v=19"></script>
 </body>
 </html>
