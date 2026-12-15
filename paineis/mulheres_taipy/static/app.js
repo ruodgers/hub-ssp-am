@@ -23,8 +23,6 @@
 
   const state = {
     meta: null,
-    geojsonLoaded: false,
-    centroids: new Map(),
     lastData: null,
     years: ["2026"],
     months: [],

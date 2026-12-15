@@ -44,11 +44,6 @@ def index() -> FileResponse:
     return FileResponse(STATIC_DIR / "index.html")
 
 
-@app.get("/api/geojson")
-def get_geojson() -> FileResponse:
-    return FileResponse(BASE_DIR / "data" / "amazonas_municipios.geojson", media_type="application/json")
-
-
 @app.get("/api/meta")
 def get_meta() -> dict:
     return {
@@ -59,6 +54,40 @@ def get_meta() -> dict:
         "default_years": [str(ALL_YEARS[0])],
         "default_months": DEFAULT_MONTHS,
     }
+
+
+def _run_snapshot(
+    years: list[int] | None,
+    months: list[str] | None,
+    muns: list[str] | None,
+    natures: list[str] | None,
+    age: list[str] | None,
+    race: list[str] | None,
+    marital: list[str] | None,
+    education: list[str] | None,
+    profession: list[str] | None,
+    location: list[str] | None,
+    relationship: list[str] | None,
+    shift: list[str] | None,
+    weekday: list[str] | None,
+):
+    return compute_snapshot(
+        selected_years=years if years else [ALL_YEARS[0]],
+        selected_months=months if months else DEFAULT_MONTHS,
+        selected_muns=muns or [],
+        selected_natures=natures or [],
+        extra_filters={
+            "age": age or [],
+            "race": race or [],
+            "marital": marital or [],
+            "education": education or [],
+            "profession": profession or [],
+            "location": location or [],
+            "relationship": relationship or [],
+            "shift": shift or [],
+            "weekday": weekday or [],
+        },
+    )
 
 
 @app.get("/api/snapshot")
@@ -77,28 +106,10 @@ def get_snapshot(
     shift: Annotated[list[str] | None, Query()] = None,
     weekday: Annotated[list[str] | None, Query()] = None,
 ) -> dict:
-    sel_years = years if years else [ALL_YEARS[0]]
-    sel_months = months if months else DEFAULT_MONTHS
-    sel_muns = muns or []
-    sel_natures = natures or []
-    extra = {
-        "age": age or [],
-        "race": race or [],
-        "marital": marital or [],
-        "education": education or [],
-        "profession": profession or [],
-        "location": location or [],
-        "relationship": relationship or [],
-        "shift": shift or [],
-        "weekday": weekday or [],
-    }
-
-    snap = compute_snapshot(
-        selected_years=sel_years,
-        selected_months=sel_months,
-        selected_muns=sel_muns,
-        selected_natures=sel_natures,
-        extra_filters=extra,
+    snap = _run_snapshot(
+        years, months, muns, natures,
+        age, race, marital, education, profession,
+        location, relationship, shift, weekday,
     )
 
     return {
@@ -151,22 +162,10 @@ def export_municipalities(
     shift: Annotated[list[str] | None, Query()] = None,
     weekday: Annotated[list[str] | None, Query()] = None,
 ) -> Response:
-    snap = compute_snapshot(
-        selected_years=years if years else [ALL_YEARS[0]],
-        selected_months=months if months else DEFAULT_MONTHS,
-        selected_muns=muns or [],
-        selected_natures=natures or [],
-        extra_filters={
-            "age": age or [],
-            "race": race or [],
-            "marital": marital or [],
-            "education": education or [],
-            "profession": profession or [],
-            "location": location or [],
-            "relationship": relationship or [],
-            "shift": shift or [],
-            "weekday": weekday or [],
-        },
+    snap = _run_snapshot(
+        years, months, muns, natures,
+        age, race, marital, education, profession,
+        location, relationship, shift, weekday,
     )
     csv_text = snap.muni_filtered.select(["Municipio", "Regiao", "Registros"]).write_csv(separator=";")
     return Response(
