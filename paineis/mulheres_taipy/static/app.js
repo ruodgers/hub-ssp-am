@@ -1,6 +1,6 @@
 (() => {
-  const PLUM = "#0e2136";
-  const ACCENT = "#1d4ed8";
+  const PLUM = "#3b1654";
+  const ACCENT = "#6d28d9";
   const SLATE = "#94a3b8";
   const INK = "#0f172a";
   const GRID_LINE = "#cbd5e1";
@@ -526,11 +526,11 @@
       if (isSel) return "#dc2626";
       if (!val || val <= 0) return "#f1f5f9";
       const ratio = Math.log1p(val) / maxLog;
-      if (ratio >= 0.85) return "#0e2136";
-      if (ratio >= 0.65) return "#1e3a8a";
-      if (ratio >= 0.45) return "#1d4ed8";
-      if (ratio >= 0.25) return "#60a5fa";
-      return "#bfdbfe";
+      if (ratio >= 0.85) return "#3b1654";
+      if (ratio >= 0.65) return "#5b21b6";
+      if (ratio >= 0.45) return "#6d28d9";
+      if (ratio >= 0.25) return "#a78bfa";
+      return "#ddd6fe";
     };
 
     const polysHtml = state.projectedGeo
@@ -1655,6 +1655,8 @@
   }
 
   async function init() {
+    const backBtn = document.getElementById("btn-back-hub");
+    if (backBtn) backBtn.href = `${window.location.protocol}//${window.location.hostname}:5173/`;
     const [metaRes, geoRes] = await Promise.all([fetch("/api/meta"), fetch("/api/geojson")]);
     state.meta = await metaRes.json();
     if (geoRes.ok) {

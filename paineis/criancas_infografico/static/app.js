@@ -1,21 +1,20 @@
 (() => {
-  const PLUM = "#0e2136";
-  const ACCENT = "#1d4ed8";
+  const PLUM = "#0d4a66";
+  const ACCENT = "#0f766e";
   const SLATE = "#94a3b8";
   const INK = "#0f172a";
   const GRID_LINE = "#cbd5e1";
   const AXIS_LINE = "#64748b";
 
-  const EXTRA_KEYS = ["age", "sex", "race", "marital", "education", "profession", "location", "relationship", "shift", "weekday", "station", "delay"];
+  const EXTRA_KEYS = ["age", "sex", "race", "education", "domestic", "location", "relationship", "shift", "weekday", "station", "delay"];
   const EXTRA_LABELS = {
     muns: "Município",
     natures: "Natureza",
     age: "Faixa etária",
     sex: "Sexo",
     race: "Raça/cor",
-    marital: "Estado civil",
     education: "Escolaridade",
-    profession: "Profissão",
+    domestic: "Violência doméstica",
     location: "Local",
     relationship: "Vínculo",
     shift: "Turno",
@@ -35,9 +34,8 @@
     age: [],
     sex: [],
     race: [],
-    marital: [],
     education: [],
-    profession: [],
+    domestic: [],
     location: [],
     relationship: [],
     shift: [],
@@ -532,11 +530,11 @@
       if (isSel) return "#dc2626";
       if (!val || val <= 0) return "#f1f5f9";
       const ratio = Math.log1p(val) / maxLog;
-      if (ratio >= 0.85) return "#0e2136";
-      if (ratio >= 0.65) return "#1e3a8a";
-      if (ratio >= 0.45) return "#1d4ed8";
-      if (ratio >= 0.25) return "#60a5fa";
-      return "#bfdbfe";
+      if (ratio >= 0.85) return "#0d4a66";
+      if (ratio >= 0.65) return "#0f766e";
+      if (ratio >= 0.45) return "#0d9488";
+      if (ratio >= 0.25) return "#5eead4";
+      return "#ccfbf1";
     };
 
     const polysHtml = state.projectedGeo
@@ -1601,9 +1599,8 @@
       renderAgeChart(data.age);
       renderBars("bars-sex", data.sex, "Sexo", "Registros", k.total_women, false, false, "sex");
       renderBars("bars-race", data.race, "Raca", "Registros", k.total_women, true, false, "race");
-      renderBars("bars-marital", data.marital, "Estado_Civil", "Registros", k.total_women, false, false, "marital");
       renderBars("bars-education", data.education, "Escolaridade", "Registros", k.total_women, true, false, "education");
-      renderBars("bars-profession", data.profession, "Profissao", "Registros", k.total_women, false, false, "profession");
+      renderBars("bars-domestic", data.domestic, "Marcacao", "Registros", k.total_by_nature, false, false, "domestic");
       renderBars("bars-completeness", data.completeness, "Campo", "Preenchimento", null, true, true);
 
       renderHeatmapChart(data.heatmap);
@@ -1617,6 +1614,7 @@
       renderRegionInfographic(data);
       renderRegionYearsChart(data.region_years);
       renderTerritoryNaturesChart(data.territory_natures);
+      renderBars("bars-neighborhoods", data.neighborhoods, "Bairro", "Registros", k.total_by_nature, true, false);
 
       renderTables(data.municipalities, data.consolidated);
       renderConsolidatedSummary(data.consolidated);
@@ -1716,6 +1714,8 @@
   }
 
   async function init() {
+    const backBtn = document.getElementById("btn-back-hub");
+    if (backBtn) backBtn.href = `${window.location.protocol}//${window.location.hostname}:5173/`;
     const [metaRes, geoRes] = await Promise.all([fetch("/api/meta"), fetch("/api/geojson")]);
     state.meta = await metaRes.json();
     if (geoRes.ok) {

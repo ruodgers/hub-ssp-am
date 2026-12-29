@@ -1,9 +1,9 @@
 :root {
   --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-body: "Inter", system-ui, -apple-system, sans-serif;
-  --navy-deep: #0e2136;
-  --navy-mid: #16304b;
-  --accent-blue: #1d4ed8;
+  --navy-deep: #3b1654;
+  --navy-mid: #5b21b6;
+  --accent-blue: #6d28d9;
   --warn-red: #b91c1c;
   --ok-green: #15803d;
   --ink-primary: #0f172a;
@@ -12,7 +12,7 @@
   --border-card: #94a3b8;
   --border-subtle: #cbd5e1;
   --border-strong: #475569;
-  --bg-page: #f4f7fa;
+  --bg-page: #f6f4fb;
 }
 
 * {
@@ -1719,6 +1719,26 @@ tr.row-selected {
 
 .am-regions-strip .ig-region-val {
   font-size: 1.05rem;
+}
+
+.back-hub-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background 150ms ease, border-color 150ms ease;
+}
+
+.back-hub-btn:hover {
+  background: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.6);
 }
 
 .utility-footer {

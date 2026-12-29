@@ -57,6 +57,11 @@ export function App() {
       window.open(url, '_blank', 'noopener,noreferrer');
       return;
     }
+    // Painéis infográficos próprios abrem diretamente em tela cheia com botão Voltar próprio
+    if (url.includes(':8505') || url.includes(':8506')) {
+      window.location.href = url;
+      return;
+    }
     setEmbeddedPanel({ title, url });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -79,14 +84,16 @@ export function App() {
 
   return (
     <div className={embeddedPanel ? 'flex h-screen flex-col overflow-hidden bg-[#0e2136]' : 'flex min-h-screen flex-col bg-[#0e2136]'}>
-      <Navbar
-        activeTab={activeTab}
-        hasEmbeddedPanel={Boolean(embeddedPanel)}
-        onNavigate={handleNavigate}
-        internalUser={internalUser}
-        onOpenLogin={() => setLoginOpen(true)}
-        onLogout={handleLogout}
-      />
+      {!embeddedPanel && (
+        <Navbar
+          activeTab={activeTab}
+          hasEmbeddedPanel={Boolean(embeddedPanel)}
+          onNavigate={handleNavigate}
+          internalUser={internalUser}
+          onOpenLogin={() => setLoginOpen(true)}
+          onLogout={handleLogout}
+        />
+      )}
 
       <main className={embeddedPanel ? 'flex flex-1 min-h-0 flex-col' : 'flex-1'}>
         {embeddedPanel ? (

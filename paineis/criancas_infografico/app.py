@@ -150,6 +150,7 @@ def get_snapshot(
         "stations": snap.stations_scaled,
         "delay": snap.delay_scaled,
         "domestic": snap.domestic_scaled,
+        "neighborhoods": snap.neighborhoods_scaled,
         "municipalities": snap.muni_filtered,
         "municipalities_map": snap.muni_map,
         "regions_yoy": snap.regions_yoy,
@@ -198,7 +199,7 @@ def export_consolidated() -> Response:
     return Response(
         content=csv_text.encode("utf-8-sig"),
         media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": 'attachment; filename="ssp-am-criancas-consolidado-2021-2025.csv"'},
+        headers={"Content-Disposition": 'attachment; filename="ssp-am-criancas-consolidado-2022-2025.csv"'},
     )
 
 

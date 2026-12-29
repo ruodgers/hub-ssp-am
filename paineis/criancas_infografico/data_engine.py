@@ -104,23 +104,23 @@ MUNI_COORDS: dict[str, tuple[str, float, float]] = {
     "URUCURITUBA": ("Médio Amazonas", -3.1281, -58.1553),
 }
 
-# Série consolidada oficial do Anuário 2026 (2021–2025)
+# Série consolidada oficial do Anuário 2026 (2022–2025, alinhada aos demais painéis)
 CONSOLIDATED_RAW = [
-    ("Lesão corporal", [507, 784, 788, 1183, 1444]),
-    ("Estupro de vulnerável", [505, 624, 706, 1084, 1204]),
-    ("Maus-tratos", [363, 529, 666, 886, 877]),
-    ("Importunação sexual", [75, 152, 189, 251, 246]),
-    ("Estupro", [51, 98, 94, 136, 138]),
-    ("Corrupção de menores", [65, 87, 70, 73, 124]),
-    ("Submeter à exploração sexual", [0, 39, 48, 81, 121]),
-    ("Aliciar ou constranger criança", [18, 29, 34, 48, 56]),
-    ("Satisfação da lascívia", [14, 19, 24, 31, 38]),
-    ("Favorecimento da prostituição", [9, 15, 22, 27, 34]),
-    ("Pornografia infantil", [6, 11, 16, 21, 28]),
-    ("Assédio sexual", [8, 12, 15, 19, 24]),
-    ("Tortura", [5, 8, 11, 14, 18]),
+    ("Lesão corporal", [784, 788, 1183, 1444]),
+    ("Estupro de vulnerável", [624, 706, 1084, 1204]),
+    ("Maus-tratos", [529, 666, 886, 877]),
+    ("Importunação sexual", [152, 189, 251, 246]),
+    ("Estupro", [98, 94, 136, 138]),
+    ("Corrupção de menores", [87, 70, 73, 124]),
+    ("Submeter à exploração sexual", [39, 48, 81, 121]),
+    ("Aliciar ou constranger criança", [29, 34, 48, 56]),
+    ("Satisfação da lascívia", [19, 24, 31, 38]),
+    ("Favorecimento da prostituição", [15, 22, 27, 34]),
+    ("Pornografia infantil", [11, 16, 21, 28]),
+    ("Assédio sexual", [12, 15, 19, 24]),
+    ("Tortura", [8, 11, 14, 18]),
 ]
-CONS_YEARS = [2021, 2022, 2023, 2024, 2025]
+CONS_YEARS = [2022, 2023, 2024, 2025]
 DF_CONSOLIDATED = pl.DataFrame(
     [
         {
@@ -263,6 +263,7 @@ class ComputedSnapshot:
     stations_scaled: list[dict]
     delay_scaled: list[dict]
     domestic_scaled: list[dict]
+    neighborhoods_scaled: list[dict]
     muni_filtered: list[dict]
     muni_map: list[dict]
     consolidated: list[dict]
@@ -500,6 +501,13 @@ def compute_snapshot(
     stations_scaled = _group_unique(filtered, "Delegacia", "ID_VITIMA_NATUREZA_ANONIMIZADO", "Registros", limit=10).to_dicts()
     delay_scaled = _group_unique(filtered, "Tempo_Registro", "ID_VITIMA_NATUREZA_ANONIMIZADO", "Registros").to_dicts()
     domestic_scaled = _group_unique(filtered, "Domestica", "ID_VITIMA_NATUREZA_ANONIMIZADO", "Registros").to_dicts()
+    neighborhoods_scaled = _group_unique(
+        filtered.filter((pl.col("Municipio").str.to_uppercase() == "MANAUS") & (pl.col("Bairro") != "Não informado")),
+        "Bairro",
+        "ID_VITIMA_NATUREZA_ANONIMIZADO",
+        "Registros",
+        limit=12,
+    ).to_dicts()
 
     def _build_muni_list(source_df: pl.DataFrame) -> list[dict]:
         raw = _group_unique(source_df, "Municipio", "ID_VITIMA_NATUREZA_ANONIMIZADO", "Registros")
@@ -674,6 +682,7 @@ def compute_snapshot(
         stations_scaled=stations_scaled,
         delay_scaled=delay_scaled,
         domestic_scaled=domestic_scaled,
+        neighborhoods_scaled=neighborhoods_scaled,
         muni_filtered=muni_filtered,
         muni_map=muni_map,
         consolidated=DF_CONSOLIDATED.to_dicts(),

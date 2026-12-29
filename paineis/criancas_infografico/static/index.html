@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/style.css?v=2" />
+  <link rel="stylesheet" href="/static/style.css?v=3" />
   <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
 </head>
 <body>
@@ -20,8 +20,9 @@
           <div class="ssp-brand-sub">Painel Temático de Segurança Pública</div>
         </div>
       </div>
-      <div class="ssp-meta-line">
-        Sinesp PPE / DW · Base de vítimas (0 a 17 anos) · Casos consumados · 2022 a nov/2026
+      <div class="ssp-meta-line" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+        <span>Sinesp PPE / DW · Vítimas (0 a 17 anos) · Consumados · 2022 a nov/2026</span>
+        <a href="http://127.0.0.1:5173/" id="btn-back-hub" class="back-hub-btn">← Voltar ao DASP</a>
       </div>
     </div>
   </header>
@@ -47,7 +48,7 @@
     <!-- MODO 1: NÚMEROS CONSOLIDADOS (PADRÃO AO ABRIR) -->
     <section class="mode-panel active" id="mode-consolidated">
       <article class="panel-card">
-        <h2>Números consolidados da série anual (2021 a 2025)</h2>
+        <h2>Números consolidados da série anual (2022 a 2025)</h2>
         <div class="story-callout">
           <strong>Por que estes números diferem da consulta desagregada:</strong> a série oficial do Anuário Estatístico 2026 é congelada por ano completo e recalcula vítimas distintas por indicador em cada ano. Como uma mesma criança ou adolescente pode registrar ocorrências em meses ou naturezas diferentes ao longo do ano, o total anual consolidado não equivale à soma simples das partes.
         </div>
@@ -60,7 +61,6 @@
               <option value="2024">2024</option>
               <option value="2023">2023</option>
               <option value="2022">2022</option>
-              <option value="2021">2021</option>
             </select>
           </div>
           <div class="filter-field">
@@ -84,8 +84,8 @@
           </article>
           <article class="stat-card">
             <span class="stat-label">Cobertura consolidada</span>
-            <div class="stat-value">2021 a 2025</div>
-            <p class="stat-desc">5 anos completos na base; 2026 possui dados até novembro na aba desagregada.</p>
+            <div class="stat-value">2022 a 2025</div>
+            <p class="stat-desc">4 anos completos na base; 2026 possui dados até novembro na aba desagregada.</p>
           </article>
         </div>
       </article>
@@ -94,12 +94,12 @@
         <h2>Como a série evoluiu</h2>
         <ol class="ig-timeline" id="ig-timeline"></ol>
         <div class="ig-detail" id="ig-timeline-detail" aria-live="polite"></div>
-        <p class="panel-footnote">Anos completos de 2021 a 2025. O último ano é parcial e só pode ser comparado com os mesmos meses do ano anterior.</p>
+        <p class="panel-footnote">Anos completos de 2022 a 2025. O último ano é parcial e só pode ser comparado com os mesmos meses do ano anterior.</p>
       </article>
 
       <section class="charts-grid-ratio">
         <article class="panel-card">
-          <h2>Evolução anual consolidada (2021 a 2025)</h2>
+          <h2>Evolução anual consolidada (2022 a 2025)</h2>
           <div class="echart-box" id="chart-consolidated"></div>
           <p class="panel-footnote">Os totais anuais recalculam vítimas distintas por indicador em cada ano completo.</p>
         </article>
@@ -282,13 +282,13 @@
         </article>
         <div class="charts-grid-2">
           <article class="panel-card">
-            <h2>Faixa etária</h2>
+            <h2>Faixa etária (0 a 17 anos)</h2>
             <div class="echart-box" id="chart-age"></div>
             <p class="panel-footnote">Distribuição etária de 0 a 17 anos na data do fato. Clique em uma barra para filtrar.</p>
           </article>
           <article class="panel-card">
             <h2>Sexo das vítimas</h2>
-            <div class="stacked-bar-wrap" id="bars-sex"></div>
+            <div class="bars-list" id="bars-sex"></div>
             <p class="panel-footnote">Distribuição por sexo informado no boletim. Clique em uma faixa para filtrar.</p>
           </article>
           <article class="panel-card">
@@ -297,26 +297,21 @@
             <p class="panel-footnote">Distribuição conforme o campo preenchido no registro policial.</p>
           </article>
           <article class="panel-card">
-            <h2>Estado civil</h2>
-            <div class="stacked-bar-wrap" id="bars-marital"></div>
-            <p class="panel-footnote">Proporção entre as vítimas identificadas. Clique em uma faixa para filtrar.</p>
-          </article>
-          <article class="panel-card">
             <h2>Escolaridade</h2>
             <div class="bars-list" id="bars-education"></div>
             <p class="panel-footnote">Nível de instrução registrado no boletim (baixa completude exige cautela na leitura).</p>
           </article>
           <article class="panel-card">
-            <h2>Profissão</h2>
-            <div class="bars-list" id="bars-profession"></div>
-            <p class="panel-footnote">Principais ocupações registradas no recorte selecionado.</p>
+            <h2>Violência doméstica (Lei Maria da Penha)</h2>
+            <div class="bars-list" id="bars-domestic"></div>
+            <p class="panel-footnote">Casos contra crianças e adolescentes com marcação de violência doméstica no registro.</p>
+          </article>
+          <article class="panel-card">
+            <h2>Completude de preenchimento na base</h2>
+            <div class="bars-list" id="bars-completeness"></div>
+            <p class="panel-footnote">Proporção de registros com informação válida (não nula e diferente de "Não informado").</p>
           </article>
         </div>
-        <article class="panel-card">
-          <h2>Completude de preenchimento na base</h2>
-          <div class="bars-list" id="bars-completeness"></div>
-          <p class="panel-footnote">Proporção de registros com informação válida (não nula e diferente de "Não informado").</p>
-        </article>
       </section>
 
       <!-- Dinâmica e delegacias -->
@@ -378,9 +373,9 @@
             </div>
             <div class="am-svg-legend">
               <span><i class="am-leg-swatch" style="background:#f1f5f9;border:1px solid #cbd5e1"></i> Sem registros</span>
-              <span><i class="am-leg-swatch" style="background:#bfdbfe"></i> Menor volume</span>
-              <span><i class="am-leg-swatch" style="background:#1d4ed8"></i> Volume intermediário</span>
-              <span><i class="am-leg-swatch" style="background:#0e2136"></i> Maior volume</span>
+              <span><i class="am-leg-swatch" style="background:#99f6e4"></i> Menor volume</span>
+              <span><i class="am-leg-swatch" style="background:#0f766e"></i> Volume intermediário</span>
+              <span><i class="am-leg-swatch" style="background:#0d4a66"></i> Maior volume</span>
               <span><i class="am-leg-dot"></i> Sede municipal</span>
             </div>
             <p class="panel-footnote">Município do fato registrado no boletim. Passe o mouse ou clique em um município para filtrar.</p>
@@ -403,6 +398,11 @@
             <p class="panel-footnote">Participação relativa das principais naturezas dentro da Capital e dentro do Interior.</p>
           </article>
         </div>
+        <article class="panel-card" style="margin-bottom:18px;">
+          <h2>Principais bairros com registros em Manaus</h2>
+          <div class="bars-list" id="bars-neighborhoods"></div>
+          <p class="panel-footnote">Distribuição por bairro informado do fato na capital (completude de 97,4% na base).</p>
+        </article>
         <article class="panel-card">
           <div class="card-header-row">
             <h2>Consulta municipal</h2>
@@ -455,6 +455,6 @@
     </footer>
   </main>
 
-  <script src="/static/app.js?v=2"></script>
+  <script src="/static/app.js?v=3"></script>
 </body>
 </html>
