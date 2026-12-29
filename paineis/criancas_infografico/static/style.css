@@ -563,10 +563,12 @@ select:focus-visible {
 }
 
 /* Abas de seção */
-.section-nav {
+.section-nav,
+.tabs-bar {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 10px;
+  margin-top: 6px;
   margin-bottom: 18px;
 }
 
