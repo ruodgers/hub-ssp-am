@@ -180,13 +180,9 @@ DEFAULT_MONTHS = [ALL_MONTHS[m - 1] for m in _LATEST_MONTH_NUMS]
 
 def build_consolidated_df() -> pl.DataFrame:
     """Série consolidada anual (2022–2025) por principais naturezas."""
-    year_months = (
-        DF_RAW.group_by("ANO_INICIO_FATO")
-        .agg(pl.col("Mes_Num").n_unique().alias("n_m"))
-        .filter(pl.col("n_m") >= 12)
-        .sort("ANO_INICIO_FATO")
+    complete_years = sorted(
+        [int(y) for y in DF_RAW["ANO_INICIO_FATO"].unique().to_list() if int(y) < _LATEST_YEAR]
     )
-    complete_years = [int(y) for y in year_months["ANO_INICIO_FATO"].to_list()]
     nat_cols = [
         ("Furto", "FURTO"),
         ("Estelionato", "ESTELIONATO"),
