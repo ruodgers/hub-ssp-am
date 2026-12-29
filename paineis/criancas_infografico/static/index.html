@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/style.css?v=1" />
+  <link rel="stylesheet" href="/static/style.css?v=2" />
   <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
 </head>
 <body>
@@ -28,32 +28,34 @@
 
   <section class="ssp-hero">
     <div class="ssp-hero-inner">
-      <div class="ssp-hero-main">
-        <h1>Crimes contra crianças e adolescentes</h1>
-        <p class="ssp-hero-sub">
-          Consulte os indicadores anuais consolidados e explore a base desagregada por natureza, perfil das vítimas de 0 a 17 anos, dinâmica dos fatos, delegacias e distribuição territorial no Amazonas.
-        </p>
-      </div>
-      <div class="mode-switch" role="tablist" aria-label="Modo de visualização">
-        <button type="button" class="mode-btn active" data-mode="consolidated">Números consolidados</button>
-        <button type="button" class="mode-btn" data-mode="disaggregated">Dados desagregados para análise</button>
-      </div>
+      <h1>Crimes contra crianças e adolescentes</h1>
+      <p>
+        Consulte os indicadores anuais consolidados e explore a base desagregada por natureza, perfil das vítimas de 0 a 17 anos, dinâmica dos fatos, delegacias e distribuição territorial no Amazonas.
+      </p>
     </div>
   </section>
 
-  <main class="page-shell">
+  <main class="page-shell" id="page-shell">
+    <div class="toolbar-top">
+      <div class="mode-tabs" role="group" aria-label="Visualização dos dados">
+        <button type="button" class="mode-btn active" data-mode="consolidated">Números consolidados</button>
+        <button type="button" class="mode-btn" data-mode="disaggregated">Dados desagregados para análise</button>
+      </div>
+      <div class="status-text" id="status-pill">Base atualizada até novembro de 2026</div>
+    </div>
+
     <!-- MODO 1: NÚMEROS CONSOLIDADOS (PADRÃO AO ABRIR) -->
     <section class="mode-panel active" id="mode-consolidated">
-      <section class="panel-card" style="margin-bottom:18px;">
+      <article class="panel-card">
         <h2>Números consolidados da série anual (2021 a 2025)</h2>
-        <div class="method-note">
+        <div class="story-callout">
           <strong>Por que estes números diferem da consulta desagregada:</strong> a série oficial do Anuário Estatístico 2026 é congelada por ano completo e recalcula vítimas distintas por indicador em cada ano. Como uma mesma criança ou adolescente pode registrar ocorrências em meses ou naturezas diferentes ao longo do ano, o total anual consolidado não equivale à soma simples das partes.
         </div>
 
-        <div class="cons-controls">
-          <div class="cons-ctrl">
-            <label for="cons-year">Ano de referência</label>
-            <select id="cons-year" class="cons-select">
+        <div class="cons-filters">
+          <div class="filter-field">
+            <label class="filter-label" for="cons-year">Ano de referência</label>
+            <select id="cons-year" class="native-select">
               <option value="2025" selected>2025</option>
               <option value="2024">2024</option>
               <option value="2023">2023</option>
@@ -61,56 +63,50 @@
               <option value="2021">2021</option>
             </select>
           </div>
-          <div class="cons-ctrl cons-ctrl-wide">
-            <label for="cons-nature">Indicador</label>
-            <select id="cons-nature" class="cons-select">
-              <option value="__ALL__" selected>Todos os indicadores (Total consolidado)</option>
-              <option value="Lesão corporal">Lesão corporal</option>
-              <option value="Estupro de vulnerável">Estupro de vulnerável</option>
-              <option value="Maus-tratos">Maus-tratos</option>
-              <option value="Importunação sexual">Importunação sexual</option>
-              <option value="Estupro">Estupro</option>
-              <option value="Corrupção de menores">Corrupção de menores</option>
+          <div class="filter-field">
+            <label class="filter-label" for="cons-nature">Indicador</label>
+            <select id="cons-nature" class="native-select">
+              <option value="__ALL__" selected>Todos os indicadores</option>
             </select>
           </div>
         </div>
 
-        <div class="stats-grid stats-grid-3" style="margin-bottom:0;">
-          <article class="stat-card stat-primary">
-            <div class="stat-label" id="cons-kpi-title">Total consolidado em 2025</div>
-            <div class="stat-value" id="cons-kpi-total">—</div>
-            <div class="stat-foot" id="cons-kpi-foot">Série oficial congelada por ano completo.</div>
+        <div class="stats-grid stats-grid-3" style="margin-top:22px; margin-bottom:0;">
+          <article class="stat-card primary">
+            <span class="stat-label" id="cons-label-year">Total em 2025</span>
+            <div class="stat-value" id="cons-2025">0</div>
+            <p class="stat-desc">Vítimas por natureza contabilizadas no ano completo da base.</p>
           </article>
           <article class="stat-card">
-            <div class="stat-label">Variação anual</div>
-            <div class="stat-value" id="cons-kpi-delta">—</div>
-            <div class="stat-foot" id="cons-kpi-delta-foot">Comparativo com o ano imediatamente anterior.</div>
+            <span class="stat-label" id="cons-label-delta">Variação anual</span>
+            <div class="stat-value" id="cons-delta">0,0%</div>
+            <p class="stat-desc" id="cons-delta-note">Comparativo em relação ao ano anterior.</p>
           </article>
           <article class="stat-card">
-            <div class="stat-label">Participação no ano</div>
-            <div class="stat-value" id="cons-kpi-share">100,0%</div>
-            <div class="stat-foot" id="cons-kpi-share-foot">Proporção do indicador selecionado sobre o total do ano.</div>
+            <span class="stat-label">Cobertura consolidada</span>
+            <div class="stat-value">2021 a 2025</div>
+            <p class="stat-desc">5 anos completos na base; 2026 possui dados até novembro na aba desagregada.</p>
           </article>
         </div>
-      </section>
+      </article>
 
-      <section class="panel-card ig-card" style="margin-bottom:18px;">
+      <article class="panel-card ig-card">
         <h2>Como a série evoluiu</h2>
-        <div class="ig-timeline" id="ig-cons-timeline"></div>
-        <div class="ig-detail" id="ig-cons-detail" aria-live="polite"></div>
-        <p class="panel-footnote">Anos completos de 2021 a 2025. O último ano parcial é comparado apenas com os mesmos meses do ano anterior.</p>
-      </section>
+        <ol class="ig-timeline" id="ig-timeline"></ol>
+        <div class="ig-detail" id="ig-timeline-detail" aria-live="polite"></div>
+        <p class="panel-footnote">Anos completos de 2021 a 2025. O último ano é parcial e só pode ser comparado com os mesmos meses do ano anterior.</p>
+      </article>
 
       <section class="charts-grid-ratio">
         <article class="panel-card">
           <h2>Evolução anual consolidada (2021 a 2025)</h2>
           <div class="echart-box" id="chart-consolidated"></div>
-          <p class="panel-footnote">Série oficial do Anuário Estatístico 2026 para crimes contra crianças e adolescentes no Amazonas.</p>
+          <p class="panel-footnote">Os totais anuais recalculam vítimas distintas por indicador em cada ano completo.</p>
         </article>
         <article class="panel-card">
           <h2 id="cons-bars-title">Principais indicadores em 2025</h2>
           <div class="bars-list" id="bars-consolidated"></div>
-          <p class="panel-footnote">Distribuição entre os 6 principais indicadores da série consolidada.</p>
+          <p class="panel-footnote">Participação de cada indicador principal no ano selecionado.</p>
         </article>
       </section>
 
@@ -144,92 +140,89 @@
     <section class="mode-panel" id="mode-disaggregated">
       <section class="filters-card" aria-label="Filtros do painel">
         <div class="filters-row">
-          <div class="filter-group">
-            <label>Anos</label>
-            <details class="multi" id="dd-years">
-              <summary id="sum-years">2026</summary>
-              <div class="multi-menu">
+          <div class="filter-field">
+            <span class="filter-label">Anos</span>
+            <details class="multi" id="filter-years">
+              <summary><span class="multi-text">2026</span></summary>
+              <div class="multi-body">
                 <div class="multi-actions">
-                  <button type="button" data-all="years">Todos</button>
-                  <button type="button" data-clear="years">Limpar</button>
+                  <button type="button" class="link-btn" data-clear="years">Limpar</button>
                 </div>
-                <div class="multi-options" id="opts-years"></div>
+                <div class="options" id="opts-years"></div>
               </div>
             </details>
           </div>
 
-          <div class="filter-group">
-            <label>Meses</label>
-            <details class="multi" id="dd-months">
-              <summary id="sum-months">JAN a NOV (11 meses)</summary>
-              <div class="multi-menu">
+          <div class="filter-field">
+            <span class="filter-label">Meses</span>
+            <details class="multi" id="filter-months">
+              <summary><span class="multi-text">11 selecionados</span></summary>
+              <div class="multi-body">
                 <div class="multi-actions">
-                  <button type="button" data-all="months">Todos</button>
-                  <button type="button" data-clear="months">Limpar</button>
+                  <button type="button" class="link-btn" data-all="months">Todos (JAN a DEZ)</button>
+                  <button type="button" class="link-btn" data-clear="months">Limpar</button>
                 </div>
-                <div class="multi-options" id="opts-months"></div>
+                <div class="options" id="opts-months"></div>
               </div>
             </details>
           </div>
 
-          <div class="filter-group">
-            <label>Municípios</label>
-            <details class="multi" id="dd-muns">
-              <summary id="sum-muns">Todos os municípios</summary>
-              <div class="multi-menu">
-                <input type="search" class="multi-search" id="search-muns" placeholder="Filtrar município..." />
+          <div class="filter-field">
+            <span class="filter-label">Municípios</span>
+            <details class="multi" id="filter-muns">
+              <summary><span class="multi-text">Todos os municípios</span></summary>
+              <div class="multi-body">
+                <input type="search" class="multi-search" placeholder="Filtrar município..." data-search="muns" />
                 <div class="multi-actions">
-                  <button type="button" data-clear="muns">Todos</button>
+                  <button type="button" class="link-btn" data-clear="muns">Limpar seleção</button>
                 </div>
-                <div class="multi-options" id="opts-muns"></div>
+                <div class="options" id="opts-muns"></div>
               </div>
             </details>
           </div>
 
-          <div class="filter-group">
-            <label>Naturezas</label>
-            <details class="multi" id="dd-natures">
-              <summary id="sum-natures">Todas as naturezas</summary>
-              <div class="multi-menu">
-                <input type="search" class="multi-search" id="search-natures" placeholder="Filtrar natureza..." />
+          <div class="filter-field">
+            <span class="filter-label">Naturezas</span>
+            <details class="multi" id="filter-natures">
+              <summary><span class="multi-text">Todas as naturezas</span></summary>
+              <div class="multi-body">
+                <input type="search" class="multi-search" placeholder="Filtrar natureza..." data-search="natures" />
                 <div class="multi-actions">
-                  <button type="button" data-clear="natures">Todas</button>
+                  <button type="button" class="link-btn" data-clear="natures">Limpar seleção</button>
                 </div>
-                <div class="multi-options" id="opts-natures"></div>
+                <div class="options" id="opts-natures"></div>
               </div>
             </details>
           </div>
 
-          <div class="filter-group filter-action">
-            <button type="button" id="btn-reset" class="ghost-btn">Limpar filtros</button>
+          <div class="filter-action-cell">
+            <button type="button" id="btn-reset" class="primary-btn">Limpar filtros</button>
           </div>
         </div>
-        <div class="filters-hint">
-          Sem seleção em Municípios ou Naturezas, o painel considera todo o estado e todas as tipificações do recorte.
-        </div>
-        <div class="active-filters-bar" id="active-filters-bar"></div>
       </section>
 
+      <div class="active-filters-bar" id="active-filters-bar"></div>
+
       <section class="stats-grid">
-        <article class="stat-card stat-primary">
-          <div class="stat-label">Vítimas identificadas</div>
-          <div class="stat-value" id="kpi-women">—</div>
-          <div class="stat-foot">Cada vítima (0 a 17 anos) conta uma vez no período e nos filtros selecionados, mesmo com naturezas diferentes.</div>
+        <article class="stat-card primary">
+          <span class="stat-label">Vítimas identificadas</span>
+          <div class="stat-value" id="kpi-women">8.947</div>
+          <p class="stat-desc">Cada vítima (0 a 17 anos) conta uma vez no período e nos filtros selecionados, mesmo com naturezas diferentes.</p>
         </article>
         <article class="stat-card">
-          <div class="stat-label">Vítimas por natureza</div>
-          <div class="stat-value" id="kpi-by-nature">—</div>
-          <div class="stat-foot">Indicador complementar: uma mesma vítima pode aparecer em mais de uma natureza.</div>
+          <span class="stat-label">Vítimas por natureza</span>
+          <div class="stat-value" id="kpi-nature">11.003</div>
+          <p class="stat-desc" id="kpi-ratio-note">Indicador complementar: uma mesma vítima pode aparecer em mais de uma natureza.</p>
         </article>
         <article class="stat-card">
-          <div class="stat-label">Variação entre períodos</div>
-          <div class="stat-value" id="kpi-delta">—</div>
-          <div class="stat-foot" id="kpi-delta-abs">—</div>
+          <span class="stat-label">Variação entre períodos</span>
+          <div class="stat-value stat-alert" id="kpi-delta">+15,5%</div>
+          <p class="stat-desc" id="kpi-delta-note">+1.199 vs 2025 (meses comuns).</p>
         </article>
         <article class="stat-card">
-          <div class="stat-label">Municípios com registros</div>
-          <div class="stat-value" id="kpi-muns">—</div>
-          <div class="stat-foot">Segundo o município do fato registrado no boletim.</div>
+          <span class="stat-label">Municípios com registros</span>
+          <div class="stat-value" id="kpi-mun">61</div>
+          <p class="stat-desc">Segundo o município do fato registrado no boletim.</p>
         </article>
       </section>
 
@@ -462,6 +455,6 @@
     </footer>
   </main>
 
-  <script src="/static/app.js?v=1"></script>
+  <script src="/static/app.js?v=2"></script>
 </body>
 </html>
