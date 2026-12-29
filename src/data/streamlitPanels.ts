@@ -85,6 +85,14 @@ export const STREAMLIT_PANELS: StreamlitPanelLink[] = [
     streamlitUrl: buildStreamlitUrl('pessoa-idosa', 8503, '/?painel=idoso'),
   },
   {
+    id: 'pessoa-idosa-infografico',
+    title: 'Crimes contra a pessoa idosa · Versão Infográfico',
+    description: 'Painel e infográfico interativo (60+ anos) com série consolidada e mapa territorial.',
+    group: 'Indicadores criminais',
+    iconKey: 'idoso',
+    streamlitUrl: buildStreamlitUrl('pessoa-idosa-infografico', 8507),
+  },
+  {
     id: 'roubo-furto',
     title: 'Indicadores de roubo e furto',
     description: 'Ocorrências patrimoniais, variações CIESP e série oficial de roubos.',

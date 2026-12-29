@@ -58,7 +58,7 @@ export function App() {
       return;
     }
     // Painéis infográficos próprios abrem diretamente em tela cheia com botão Voltar próprio
-    if (url.includes(':8505') || url.includes(':8506')) {
+    if (url.includes(':8505') || url.includes(':8506') || url.includes(':8507')) {
       window.location.href = url;
       return;
     }
