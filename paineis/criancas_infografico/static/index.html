@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Crimes contra crianças e adolescentes · SSP-AM</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/style.css?v=1" />
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+</head>
+<body>
+  <header class="ssp-topbar">
+    <div class="ssp-topbar-inner">
+      <div class="ssp-brand">
+        <img class="ssp-logo" src="/static/logos/ssp-am.png" alt="Brasão da Secretaria de Segurança Pública do Amazonas" />
+        <div class="ssp-brand-text">
+          <div class="ssp-brand-kicker">SSP-AM · CIESP</div>
+          <div class="ssp-brand-sub">Painel Temático de Segurança Pública</div>
+        </div>
+      </div>
+      <div class="ssp-meta-line">
+        Sinesp PPE / DW · Base de vítimas (0 a 17 anos) · Casos consumados · 2022 a nov/2026
+      </div>
+    </div>
+  </header>
+
+  <section class="ssp-hero">
+    <div class="ssp-hero-inner">
+      <div class="ssp-hero-main">
+        <h1>Crimes contra crianças e adolescentes</h1>
+        <p class="ssp-hero-sub">
+          Consulte os indicadores anuais consolidados e explore a base desagregada por natureza, perfil das vítimas de 0 a 17 anos, dinâmica dos fatos, delegacias e distribuição territorial no Amazonas.
+        </p>
+      </div>
+      <div class="mode-switch" role="tablist" aria-label="Modo de visualização">
+        <button type="button" class="mode-btn active" data-mode="consolidated">Números consolidados</button>
+        <button type="button" class="mode-btn" data-mode="disaggregated">Dados desagregados para análise</button>
+      </div>
+    </div>
+  </section>
+
+  <main class="page-shell">
+    <!-- MODO 1: NÚMEROS CONSOLIDADOS (PADRÃO AO ABRIR) -->
+    <section class="mode-panel active" id="mode-consolidated">
+      <section class="panel-card" style="margin-bottom:18px;">
+        <h2>Números consolidados da série anual (2021 a 2025)</h2>
+        <div class="method-note">
+          <strong>Por que estes números diferem da consulta desagregada:</strong> a série oficial do Anuário Estatístico 2026 é congelada por ano completo e recalcula vítimas distintas por indicador em cada ano. Como uma mesma criança ou adolescente pode registrar ocorrências em meses ou naturezas diferentes ao longo do ano, o total anual consolidado não equivale à soma simples das partes.
+        </div>
+
+        <div class="cons-controls">
+          <div class="cons-ctrl">
+            <label for="cons-year">Ano de referência</label>
+            <select id="cons-year" class="cons-select">
+              <option value="2025" selected>2025</option>
+              <option value="2024">2024</option>
+              <option value="2023">2023</option>
+              <option value="2022">2022</option>
+              <option value="2021">2021</option>
+            </select>
+          </div>
+          <div class="cons-ctrl cons-ctrl-wide">
+            <label for="cons-nature">Indicador</label>
+            <select id="cons-nature" class="cons-select">
+              <option value="__ALL__" selected>Todos os indicadores (Total consolidado)</option>
+              <option value="Lesão corporal">Lesão corporal</option>
+              <option value="Estupro de vulnerável">Estupro de vulnerável</option>
+              <option value="Maus-tratos">Maus-tratos</option>
+              <option value="Importunação sexual">Importunação sexual</option>
+              <option value="Estupro">Estupro</option>
+              <option value="Corrupção de menores">Corrupção de menores</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="stats-grid stats-grid-3" style="margin-bottom:0;">
+          <article class="stat-card stat-primary">
+            <div class="stat-label" id="cons-kpi-title">Total consolidado em 2025</div>
+            <div class="stat-value" id="cons-kpi-total">—</div>
+            <div class="stat-foot" id="cons-kpi-foot">Série oficial congelada por ano completo.</div>
+          </article>
+          <article class="stat-card">
+            <div class="stat-label">Variação anual</div>
+            <div class="stat-value" id="cons-kpi-delta">—</div>
+            <div class="stat-foot" id="cons-kpi-delta-foot">Comparativo com o ano imediatamente anterior.</div>
+          </article>
+          <article class="stat-card">
+            <div class="stat-label">Participação no ano</div>
+            <div class="stat-value" id="cons-kpi-share">100,0%</div>
+            <div class="stat-foot" id="cons-kpi-share-foot">Proporção do indicador selecionado sobre o total do ano.</div>
+          </article>
+        </div>
+      </section>
+
+      <section class="panel-card ig-card" style="margin-bottom:18px;">
+        <h2>Como a série evoluiu</h2>
+        <div class="ig-timeline" id="ig-cons-timeline"></div>
+        <div class="ig-detail" id="ig-cons-detail" aria-live="polite"></div>
+        <p class="panel-footnote">Anos completos de 2021 a 2025. O último ano parcial é comparado apenas com os mesmos meses do ano anterior.</p>
+      </section>
+
+      <section class="charts-grid-ratio">
+        <article class="panel-card">
+          <h2>Evolução anual consolidada (2021 a 2025)</h2>
+          <div class="echart-box" id="chart-consolidated"></div>
+          <p class="panel-footnote">Série oficial do Anuário Estatístico 2026 para crimes contra crianças e adolescentes no Amazonas.</p>
+        </article>
+        <article class="panel-card">
+          <h2 id="cons-bars-title">Principais indicadores em 2025</h2>
+          <div class="bars-list" id="bars-consolidated"></div>
+          <p class="panel-footnote">Distribuição entre os 6 principais indicadores da série consolidada.</p>
+        </article>
+      </section>
+
+      <article class="panel-card">
+        <div class="card-header-row">
+          <h2>Série consolidada por indicador</h2>
+          <button type="button" id="btn-export-consolidated" class="primary-btn">Baixar série consolidada (CSV)</button>
+        </div>
+        <div class="table-wrap">
+          <table id="table-consolidated">
+            <thead>
+              <tr>
+                <th>Ano</th>
+                <th class="num">Lesão corporal</th>
+                <th class="num">Estupro de vulnerável</th>
+                <th class="num">Maus-tratos</th>
+                <th class="num">Importunação sexual</th>
+                <th class="num">Estupro</th>
+                <th class="num">Corrupção de menores</th>
+                <th class="num">Total de registros</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="panel-footnote">Anuário Estatístico SSP-AM 2026. Os totais por coluna não devem ser somados entre si para evitar dupla contagem de vítimas.</p>
+      </article>
+    </section>
+
+    <!-- MODO 2: DADOS DESAGREGADOS -->
+    <section class="mode-panel" id="mode-disaggregated">
+      <section class="filters-card" aria-label="Filtros do painel">
+        <div class="filters-row">
+          <div class="filter-group">
+            <label>Anos</label>
+            <details class="multi" id="dd-years">
+              <summary id="sum-years">2026</summary>
+              <div class="multi-menu">
+                <div class="multi-actions">
+                  <button type="button" data-all="years">Todos</button>
+                  <button type="button" data-clear="years">Limpar</button>
+                </div>
+                <div class="multi-options" id="opts-years"></div>
+              </div>
+            </details>
+          </div>
+
+          <div class="filter-group">
+            <label>Meses</label>
+            <details class="multi" id="dd-months">
+              <summary id="sum-months">JAN a NOV (11 meses)</summary>
+              <div class="multi-menu">
+                <div class="multi-actions">
+                  <button type="button" data-all="months">Todos</button>
+                  <button type="button" data-clear="months">Limpar</button>
+                </div>
+                <div class="multi-options" id="opts-months"></div>
+              </div>
+            </details>
+          </div>
+
+          <div class="filter-group">
+            <label>Municípios</label>
+            <details class="multi" id="dd-muns">
+              <summary id="sum-muns">Todos os municípios</summary>
+              <div class="multi-menu">
+                <input type="search" class="multi-search" id="search-muns" placeholder="Filtrar município..." />
+                <div class="multi-actions">
+                  <button type="button" data-clear="muns">Todos</button>
+                </div>
+                <div class="multi-options" id="opts-muns"></div>
+              </div>
+            </details>
+          </div>
+
+          <div class="filter-group">
+            <label>Naturezas</label>
+            <details class="multi" id="dd-natures">
+              <summary id="sum-natures">Todas as naturezas</summary>
+              <div class="multi-menu">
+                <input type="search" class="multi-search" id="search-natures" placeholder="Filtrar natureza..." />
+                <div class="multi-actions">
+                  <button type="button" data-clear="natures">Todas</button>
+                </div>
+                <div class="multi-options" id="opts-natures"></div>
+              </div>
+            </details>
+          </div>
+
+          <div class="filter-group filter-action">
+            <button type="button" id="btn-reset" class="ghost-btn">Limpar filtros</button>
+          </div>
+        </div>
+        <div class="filters-hint">
+          Sem seleção em Municípios ou Naturezas, o painel considera todo o estado e todas as tipificações do recorte.
+        </div>
+        <div class="active-filters-bar" id="active-filters-bar"></div>
+      </section>
+
+      <section class="stats-grid">
+        <article class="stat-card stat-primary">
+          <div class="stat-label">Vítimas identificadas</div>
+          <div class="stat-value" id="kpi-women">—</div>
+          <div class="stat-foot">Cada vítima (0 a 17 anos) conta uma vez no período e nos filtros selecionados, mesmo com naturezas diferentes.</div>
+        </article>
+        <article class="stat-card">
+          <div class="stat-label">Vítimas por natureza</div>
+          <div class="stat-value" id="kpi-by-nature">—</div>
+          <div class="stat-foot">Indicador complementar: uma mesma vítima pode aparecer em mais de uma natureza.</div>
+        </article>
+        <article class="stat-card">
+          <div class="stat-label">Variação entre períodos</div>
+          <div class="stat-value" id="kpi-delta">—</div>
+          <div class="stat-foot" id="kpi-delta-abs">—</div>
+        </article>
+        <article class="stat-card">
+          <div class="stat-label">Municípios com registros</div>
+          <div class="stat-value" id="kpi-muns">—</div>
+          <div class="stat-foot">Segundo o município do fato registrado no boletim.</div>
+        </article>
+      </section>
+
+      <!-- Ponte Narrativa (Infográficos Interativos) -->
+      <section class="ig-section" aria-label="Leitura guiada do recorte">
+        <article class="panel-card ig-card ig-card-highlight">
+          <h2>Como ler os totais</h2>
+          <div class="ig-flow" id="ig-flow"></div>
+          <div class="ig-detail" id="ig-flow-detail" aria-live="polite"></div>
+          <p class="panel-footnote">Clique em cada etapa para ver como o número é contado.</p>
+        </article>
+
+        <article class="panel-card ig-card">
+          <h2>Onde, quando e entre quem</h2>
+          <div class="ig-anatomy" id="ig-anatomy"></div>
+          <div class="ig-detail" id="ig-anatomy-detail" aria-live="polite"></div>
+          <p class="panel-footnote" id="narrative-summary">Resumo calculado dinamicamente sobre o recorte atual.</p>
+        </article>
+      </section>
+
+      <nav class="tabs-bar" aria-label="Seções de análise">
+        <button type="button" class="tab-btn active" data-tab="overview">Visão geral</button>
+        <button type="button" class="tab-btn" data-tab="profile">Perfil e completude</button>
+        <button type="button" class="tab-btn" data-tab="dynamics">Dinâmica e delegacias</button>
+        <button type="button" class="tab-btn" data-tab="territory">Território e mapa</button>
+        <button type="button" class="tab-btn" data-tab="methodology">Metodologia e notas</button>
+      </nav>
+
+      <!-- Visão geral -->
+      <section class="tab-panel active" id="tab-overview">
+        <div class="charts-grid-2">
+          <article class="panel-card">
+            <h2>Evolução mensal</h2>
+            <div class="echart-box" id="chart-monthly"></div>
+            <p class="panel-footnote">Vítimas identificadas por mês (JAN–NOV). Clique em um mês para filtrar o painel.</p>
+          </article>
+          <article class="panel-card">
+            <h2>Comparativo anual</h2>
+            <div class="echart-box" id="chart-years"></div>
+            <p class="panel-footnote">Comparação nos mesmos meses selecionados. Clique em uma barra para filtrar o ano.</p>
+          </article>
+        </div>
+        <article class="panel-card">
+          <h2>Naturezas registradas contra as vítimas</h2>
+          <div class="bars-list" id="bars-natures"></div>
+          <p class="panel-footnote">Participação calculada sobre as vítimas identificadas no recorte; uma mesma vítima pode aparecer em mais de uma natureza.</p>
+        </article>
+      </section>
+
+      <!-- Perfil e completude -->
+      <section class="tab-panel" id="tab-profile">
+        <article class="panel-card ig-card" style="margin-bottom:18px;">
+          <h2>Síntese do perfil das vítimas (0 a 17 anos)</h2>
+          <div class="ig-flow" id="ig-profile-cards"></div>
+          <div class="ig-detail" id="ig-profile-detail" aria-live="polite"></div>
+          <p class="panel-footnote">Unidade de contagem: vítima distinta no recorte, considerando a data de fato mais recente.</p>
+        </article>
+        <div class="charts-grid-2">
+          <article class="panel-card">
+            <h2>Faixa etária</h2>
+            <div class="echart-box" id="chart-age"></div>
+            <p class="panel-footnote">Distribuição etária de 0 a 17 anos na data do fato. Clique em uma barra para filtrar.</p>
+          </article>
+          <article class="panel-card">
+            <h2>Sexo das vítimas</h2>
+            <div class="stacked-bar-wrap" id="bars-sex"></div>
+            <p class="panel-footnote">Distribuição por sexo informado no boletim. Clique em uma faixa para filtrar.</p>
+          </article>
+          <article class="panel-card">
+            <h2>Raça / cor</h2>
+            <div class="bars-list" id="bars-race"></div>
+            <p class="panel-footnote">Distribuição conforme o campo preenchido no registro policial.</p>
+          </article>
+          <article class="panel-card">
+            <h2>Estado civil</h2>
+            <div class="stacked-bar-wrap" id="bars-marital"></div>
+            <p class="panel-footnote">Proporção entre as vítimas identificadas. Clique em uma faixa para filtrar.</p>
+          </article>
+          <article class="panel-card">
+            <h2>Escolaridade</h2>
+            <div class="bars-list" id="bars-education"></div>
+            <p class="panel-footnote">Nível de instrução registrado no boletim (baixa completude exige cautela na leitura).</p>
+          </article>
+          <article class="panel-card">
+            <h2>Profissão</h2>
+            <div class="bars-list" id="bars-profession"></div>
+            <p class="panel-footnote">Principais ocupações registradas no recorte selecionado.</p>
+          </article>
+        </div>
+        <article class="panel-card">
+          <h2>Completude de preenchimento na base</h2>
+          <div class="bars-list" id="bars-completeness"></div>
+          <p class="panel-footnote">Proporção de registros com informação válida (não nula e diferente de "Não informado").</p>
+        </article>
+      </section>
+
+      <!-- Dinâmica e delegacias -->
+      <section class="tab-panel" id="tab-dynamics">
+        <article class="panel-card ig-card" style="margin-bottom:18px;">
+          <h2>Ciclo horário e dinâmica da ocorrência</h2>
+          <div class="ig-flow" id="ig-dynamics-cards"></div>
+          <div class="ig-detail" id="ig-dynamics-detail" aria-live="polite"></div>
+          <p class="panel-footnote">Clique em cada bloco para inspecionar o pico de registros no dia, turno e ambiente.</p>
+        </article>
+        <article class="panel-card">
+          <h2>Concentração por turno e dia da semana</h2>
+          <div class="echart-box echart-tall" id="chart-heatmap"></div>
+          <p class="panel-footnote">Nestes gráficos, a unidade de contagem é vítima por natureza em cada categoria temporal.</p>
+        </article>
+        <div class="charts-grid-2">
+          <article class="panel-card">
+            <h2>Local do fato</h2>
+            <div class="bars-list" id="bars-locations"></div>
+            <p class="panel-footnote">Classificação do ambiente onde ocorreu o fato registrado no boletim.</p>
+          </article>
+          <article class="panel-card">
+            <h2>Relação entre envolvidos (vínculos informados)</h2>
+            <div class="bars-list" id="bars-relationships"></div>
+            <p class="panel-footnote" id="rel-footnote">O gráfico exibe apenas os registros com vínculo preenchido.</p>
+          </article>
+          <article class="panel-card">
+            <h2>Turno do fato</h2>
+            <div class="echart-box" id="chart-shifts"></div>
+            <p class="panel-footnote">Distribuição horária agrupada em madrugada, manhã, tarde e noite. Clique em uma coluna para filtrar.</p>
+          </article>
+          <article class="panel-card">
+            <h2>Dia da semana</h2>
+            <div class="echart-box" id="chart-weekdays"></div>
+            <p class="panel-footnote">Ocorrências segundo o dia da semana da data do fato. Clique em uma coluna para filtrar.</p>
+          </article>
+          <article class="panel-card">
+            <h2>Delegacias de registro</h2>
+            <div class="bars-list" id="bars-stations"></div>
+            <p class="panel-footnote">Unidades policiais com maior volume de registros no recorte.</p>
+          </article>
+          <article class="panel-card">
+            <h2>Tempo entre o fato e o registro</h2>
+            <div class="bars-list" id="bars-delay"></div>
+            <p class="panel-footnote">Diferença em dias entre a data do fato e a data do registro do boletim.</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- Território e mapa -->
+      <section class="tab-panel" id="tab-territory">
+        <div class="charts-grid-ratio">
+          <article class="panel-card ig-card">
+            <h2>Mapa territorial do Amazonas</h2>
+            <div class="cap-int-bar" id="cap-int-bar"></div>
+            <div class="am-svg-wrap" id="am-svg-wrap">
+              <svg id="am-svg-map" class="am-svg-map" viewBox="0 0 800 520" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Mapa vetorial dos 62 municípios do Amazonas"></svg>
+              <div id="am-svg-tooltip" class="am-svg-tooltip" hidden></div>
+            </div>
+            <div class="am-svg-legend">
+              <span><i class="am-leg-swatch" style="background:#f1f5f9;border:1px solid #cbd5e1"></i> Sem registros</span>
+              <span><i class="am-leg-swatch" style="background:#bfdbfe"></i> Menor volume</span>
+              <span><i class="am-leg-swatch" style="background:#1d4ed8"></i> Volume intermediário</span>
+              <span><i class="am-leg-swatch" style="background:#0e2136"></i> Maior volume</span>
+              <span><i class="am-leg-dot"></i> Sede municipal</span>
+            </div>
+            <p class="panel-footnote">Município do fato registrado no boletim. Passe o mouse ou clique em um município para filtrar.</p>
+          </article>
+          <article class="panel-card ig-card">
+            <h2>Macrorregiões (comparação anual)</h2>
+            <div class="ig-regions ig-regions-panel" id="ig-regions"></div>
+            <p class="panel-footnote">Total no recorte atual e variação em relação ao mesmo período do ano anterior. Clique para destacar no mapa.</p>
+          </article>
+        </div>
+        <div class="charts-grid-2" style="margin-bottom:18px;">
+          <article class="panel-card">
+            <h2>Evolução anual das macrorregiões do interior</h2>
+            <div class="echart-box" id="chart-region-years"></div>
+            <p class="panel-footnote">Série comparativa nos mesmos meses selecionados, excluindo a Capital para preservar a escala do interior.</p>
+          </article>
+          <article class="panel-card">
+            <h2>Composição por natureza: Capital vs. Interior</h2>
+            <div class="echart-box" id="chart-territory-natures"></div>
+            <p class="panel-footnote">Participação relativa das principais naturezas dentro da Capital e dentro do Interior.</p>
+          </article>
+        </div>
+        <article class="panel-card">
+          <div class="card-header-row">
+            <h2>Consulta municipal</h2>
+            <button type="button" id="btn-export-muni" class="primary-btn">Baixar base municipal (CSV)</button>
+          </div>
+          <div class="table-wrap">
+            <table id="table-muni">
+              <thead>
+                <tr><th>Município</th><th>Região</th><th class="num">Registros</th></tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <p class="panel-footnote">Contagem por município do fato registrado no boletim de ocorrência.</p>
+        </article>
+      </section>
+
+      <!-- Metodologia e notas -->
+      <section class="tab-panel" id="tab-methodology">
+        <article class="panel-card ig-card" style="margin-bottom:18px;">
+          <h2>Do boletim de ocorrência ao painel público</h2>
+          <div class="ig-anatomy" id="ig-method-cards"></div>
+          <div class="ig-detail" id="ig-method-detail" aria-live="polite"></div>
+          <p class="panel-footnote">Clique em cada etapa para consultar os critérios de filtragem, deduplicação e anonimização.</p>
+        </article>
+
+        <div class="method-grid">
+          <article class="method-card">
+            <h3>Quem entra</h3>
+            <p>Vítimas humanas com menos de 18 anos na data do registro, de ambos os sexos e somente casos consumados.</p>
+          </article>
+          <article class="method-card">
+            <h3>Como conta</h3>
+            <p>Uma vítima única por recorte; em cada natureza, uma vez por vítima. No perfil demográfico, prevalece a data de fato mais recente.</p>
+          </article>
+          <article class="method-card">
+            <h3>O que fica de fora</h3>
+            <p>Atípicos, classificações acessórias, vítimas não humanas e mortes violentas criminosas (apresentadas em painel próprio).</p>
+          </article>
+          <article class="method-card">
+            <h3>Qualidade e LGPD</h3>
+            <p>Dados fornecidos pelo CIESP / SEAGI / SSP-AM sem identificação pessoal. Canais de denúncia e emergência: Polícia Militar 190 e Disque 100.</p>
+          </article>
+        </div>
+      </section>
+    </section>
+
+    <footer class="utility-footer">
+      <div><strong>CIESP / SEAGI / SSP-AM</strong> · Sinesp PPE / DW · Base anonimizada de crimes contra crianças e adolescentes (0 a 17 anos)</div>
+    </footer>
+  </main>
+
+  <script src="/static/app.js?v=1"></script>
+</body>
+</html>

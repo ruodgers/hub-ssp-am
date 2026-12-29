@@ -69,6 +69,14 @@ export const STREAMLIT_PANELS: StreamlitPanelLink[] = [
     streamlitUrl: buildStreamlitUrl('criancas-adolescentes', 8502),
   },
   {
+    id: 'criancas-adolescentes-infografico',
+    title: 'Crimes contra crianças e adolescentes · Versão Infográfico',
+    description: 'Painel e infográfico interativo com série consolidada e mapa territorial.',
+    group: 'Indicadores criminais',
+    iconKey: 'criancas',
+    streamlitUrl: buildStreamlitUrl('criancas-adolescentes-infografico', 8506),
+  },
+  {
     id: 'pessoa-idosa',
     title: 'Crimes contra a pessoa idosa',
     description: 'Registros envolvendo vítimas com 60 anos ou mais no Amazonas.',
