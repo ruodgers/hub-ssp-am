@@ -432,29 +432,64 @@
         <div class="method-grid">
           <article class="method-card">
             <h3>Quem entra</h3>
-            <p>Vítimas humanas com 60 anos ou mais na data do registro, de ambos os sexos e somente casos consumados.</p>
+            <p>Vítimas humanas com 60 anos ou mais na data do registro, de ambos os sexos. Somente casos consumados.</p>
           </article>
           <article class="method-card">
             <h3>Como conta</h3>
-            <p>Uma vítima única por recorte; em cada natureza, uma vez por vítima. No perfil demográfico, prevalece a data de fato mais recente.</p>
+            <p>Uma pessoa por recorte; em cada natureza, uma vez por vítima. Registros repetidos não geram novas vítimas automaticamente.</p>
           </article>
           <article class="method-card">
             <h3>O que fica de fora</h3>
-            <p>Atípicos, classificações acessórias, vítimas não humanas e mortes violentas criminosas (apresentadas em painel próprio).</p>
+            <p>Atípicos, classificações acessórias, vítimas não humanas e mortes violentas criminosas apresentadas em painel próprio.</p>
           </article>
-          <article class="method-card">
-            <h3>Qualidade e LGPD</h3>
-            <p>Dados fornecidos pelo CIESP / SEAGI / SSP-AM sem identificação pessoal. Canais de denúncia e emergência: Polícia Militar 190 e Disque 100.</p>
-          </article>
+        </div>
+
+        <div class="story-callout" style="margin-top:16px;margin-bottom:16px;">
+          <strong>Como ler as variações:</strong> quando um dos valores comparados é inferior a 30, a mudança é apresentada em números absolutos (“mais X” ou “menos X”), sem percentual. Com ambos os valores a partir de 30, usa-se a variação percentual. Valores iguais indicam “Sem alteração”; dados ausentes não são tratados como zero. Percentuais de composição mantêm suas regras próprias.
+        </div>
+
+        <div class="accordions">
+          <details class="acc" open>
+            <summary>Contagem por vítima e por natureza</summary>
+            <p>O cartão principal conta cada vítima uma vez no conjunto de anos, meses, municípios e naturezas selecionados. Uma pessoa com vários registros da mesma natureza vale uma vítima nessa natureza. Se houver duas naturezas diferentes, aparece uma vez em cada grupo; o total de pessoas continua sendo uma pessoa. As porcentagens das naturezas usam como denominador as vítimas distintas da consulta e podem somar mais de 100%.</p>
+            <p>Meses, municípios, bairros e delegacias podem se sobrepor. O total do período é recalculado, e não obtido pela soma dos gráficos. A identificação de repetições usa nome padronizado, BO e compatibilidade do ano de nascimento aproximado, com tolerância de até dois anos. É uma identificação operacional sujeita a homônimos, diferenças de grafia e erros cadastrais; não equivale a identificação civil comprovada. Códigos internos e nomes não são expostos.</p>
+          </details>
+          <details class="acc">
+            <summary>Idade no registro e recuperação de informação</summary>
+            <p>A seleção inicial utiliza idades de 60 a 120 anos informadas no cadastro policial. Idade negativa, ausente ou inválida não é tratada como zero. A idade do registro não comprova a idade no episódio original: a pessoa pode ter menos de 60 anos na data de um fato antigo. Este painel aplica o recorte etário na data do registro.</p>
+            <p>Na ausência de idade utilizável, somente entram recuperações com menção explícita de idade de 60 anos ou mais, associada à vítima e sem ambiguidade entre envolvidos. Para essas recuperações, fato e registro devem estar próximos, com até 31 dias de diferença. Natureza detalhada que qualifique explicitamente a vítima como pessoa idosa também permite inclusão, sem atribuir idade numérica. O atendimento por delegacia especializada, isoladamente, não comprova a idade. Casos sem evidência suficiente permanecem fora da contagem até revisão. O nome da natureza não substitui o vínculo correto entre a vítima e o fato.</p>
+            <p>Relatos com várias pessoas idosas e apenas uma linha genérica não são convertidos automaticamente em várias pessoas. A contagem é conservadora; não se estima quantidade adicional nem se presume a idade de todos os envolvidos. Recuperações desta série não reproduzem automaticamente os ajustes manuais de versões anteriores.</p>
+          </details>
+          <details class="acc">
+            <summary>Naturezas, exclusões e mortes violentas</summary>
+            <p>A natureza apresentada é o GRUPO_NATUREZA da origem, sem reunir automaticamente classificações semelhantes. Antes da contagem, são retiradas classificações atípicas ou acessórias identificadas no grupo ou na natureza detalhada, como comunicações de perda, desaparecimento/localização, cumprimento de diligências e outros fatos atípicos. Não se contabilizam Estado, coletividade ou animais como pessoas idosas.</p>
+            <p>Mortes violentas criminosas são excluídas porque possuem divulgação própria. Incluem homicídio doloso, feminicídio, latrocínio, infanticídio e modalidades com resultado morte descritas na Nota Técnica nº 002/2025 – CIESP/SEAGI/SSP, versão 2, incluindo lesão corporal, estupro, tortura e maus-tratos com resultado morte. O detalhamento da natureza é conferido para identificar resultado morte mesmo em grupo genérico. Outras naturezas válidas da mesma ocorrência podem permanecer. Divergências de classificação e vínculos imprecisos da fonte exigem revisão institucional.</p>
+          </details>
+          <details class="acc">
+            <summary>Perfil das vítimas e características do fato</summary>
+            <p>Faixa etária, sexo, raça/cor, escolaridade, profissão e estado civil usam uma única linha por pessoa, de data do fato mais recente dentro do recorte. Em empate, mantém-se a primeira linha da preparação. Ausências e códigos inválidos são reunidos como não informados. Não são inferidos raça/cor ou sexo a partir de nomes.</p>
+            <p>Tipo de local, turno, dia da semana, delegacias, bairros e marcação de violência doméstica contam vítima por natureza em cada categoria. A mesma pessoa pode aparecer em categorias diferentes quando houver episódios distintos. Delegacia de registro é o local administrativo de comunicação; município e bairro são do fato. Esses conceitos não devem ser confundidos.</p>
+            <p>Profissões e bairros com contagens inferiores a cinco são agrupados para reduzir exposição em categorias raras. Bairros de municípios distintos não são reunidos somente pelo nome. Logradouros e coordenadas não são divulgados.</p>
+          </details>
+          <details class="acc">
+            <summary>Períodos equivalentes e cobertura</summary>
+            <p>Os filtros usam a data do fato, de janeiro de 2022 a novembro de 2026. Os meses selecionados são aplicados a cada ano. Ao comparar anos, entram somente meses com cobertura em todos; dezembro é retirado das comparações que incluam 2026. O cartão de variação compara dois anos consecutivos selecionados ou, quando há apenas um, esse ano com o anterior disponível.</p>
+            <p>As extrações anuais de 2022 a 2025 têm fato e registro restritos ao respectivo ano e podem não conter fatos registrados em anos posteriores. A base de 2026 termina em novembro. Períodos não cobertos não significam ausência de vítimas. Estes são registros policiais, não uma estimativa de todos os crimes existentes na população; comunicação dos fatos e qualidade do preenchimento também influenciam os números.</p>
+          </details>
+          <details class="acc">
+            <summary>Fonte, download e privacidade</summary>
+            <p>Fonte: bases de vítimas do Sinesp PPE exportadas via Sinesp DW/MCP, fornecidas pelo CIESP. Referências: Catálogo de Classificação Criminal do Amazonas; rotina CIESP para crimes contra o idoso; Nota Técnica nº 002/2025 sobre mortes; e <a href="https://www.planalto.gov.br/ccivil_03/leis/l10.741.htm" target="_blank" rel="noopener">Estatuto da Pessoa Idosa</a>.</p>
+            <p>O download respeita os filtros e utiliza códigos anônimos por arquivo para permitir a contagem de pessoas e de vítimas por natureza. Não divulga nomes, relatos, documentos, números de boletim, endereços exatos ou coordenadas. Linhas de boletins ou datas diferentes não devem ser somadas como pessoas novas. O painel não está conectado em tempo real ao Sinesp; os dados estão sujeitos a revisão.</p>
+          </details>
         </div>
       </section>
     </section>
 
     <footer class="utility-footer">
-      <div><strong>CIESP / SEAGI / SSP-AM</strong> · Sinesp PPE / DW · Base anonimizada de crimes contra a pessoa idosa (60 anos ou mais)</div>
+      Em situação de emergência, ligue <strong>190</strong> (Polícia Militar) ou <strong>Disque 100</strong> (Violações de direitos humanos). · <strong>CIESP / SEAGI / SSP-AM</strong> · Sinesp PPE / Sinesp DW (2022 a nov/2026).
     </footer>
   </main>
 
-  <script src="/static/app.js?v=3"></script>
+  <script src="/static/app.js?v=4"></script>
 </body>
 </html>
