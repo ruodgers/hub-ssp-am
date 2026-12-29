@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Apreensões de drogas · SSP-AM</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/style.css?v=1" />
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+</head>
+<body>
+  <header class="ssp-topbar">
+    <div class="ssp-topbar-inner">
+      <div class="ssp-brand">
+        <img class="ssp-logo" src="/static/logos/ssp-am.png" alt="Brasão da Secretaria de Segurança Pública do Amazonas" />
+        <div class="ssp-brand-text">
+          <div class="ssp-brand-kicker">SSP-AM · CIESP</div>
+          <div class="ssp-brand-sub">Painel Temático de Segurança Pública</div>
+        </div>
+      </div>
+      <div class="ssp-meta-line" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+        <span>Maconha e cocaína (kg) · Consolidados 2015–2025 · Desagregados 2022–nov/2026</span>
+        <a href="http://127.0.0.1:5173/" id="btn-back-hub" class="back-hub-btn">← Voltar ao DASP</a>
+      </div>
+    </div>
+  </header>
+
+  <section class="ssp-hero">
+    <div class="ssp-hero-inner">
+      <h1>Apreensões de drogas</h1>
+      <p>
+        Acompanhe a série histórica em quilogramas (kg), a composição entre maconha/skunk e cocaína/derivados, a atuação das forças policiais, o predomínio das rotas fluviais por embarcações e a distribuição territorial no Amazonas.
+      </p>
+    </div>
+  </section>
+
+  <main class="page-shell" id="page-shell">
+    <div class="toolbar-top">
+      <div class="mode-tabs" role="group" aria-label="Visualização dos dados">
+        <button type="button" class="mode-btn active" data-mode="consolidated">Números consolidados</button>
+        <button type="button" class="mode-btn" data-mode="disaggregated">Dados desagregados para análise</button>
+      </div>
+      <div class="status-text" id="status-pill">Unidade: quilogramas (kg) · Atualização até nov/2026</div>
+    </div>
+
+    <!-- MODO 1: NÚMEROS CONSOLIDADOS -->
+    <section class="mode-panel active" id="mode-consolidated">
+      <article class="panel-card">
+        <h2>Série histórica oficial de apreensões (2015 a 2025)</h2>
+        <div class="story-callout">
+          <strong>Como usar esta consulta:</strong> os números consolidados são a referência oficial publicada (MJSP / Sinesp VDE e CIESP homologados, em quilogramas). Os dados desagregados têm cobertura própria (2022 a nov/2026) a partir das planilhas de produção e não devem ser somados aos consolidados.
+        </div>
+
+        <div class="cons-filters">
+          <div class="filter-field">
+            <label class="filter-label" for="cons-year">Ano de referência</label>
+            <select id="cons-year" class="native-select"></select>
+          </div>
+          <div class="filter-field">
+            <label class="filter-label" for="cons-scope">Recorte da série</label>
+            <select id="cons-scope" class="native-select">
+              <option value="recent" selected>Série recente (2022 a 2025)</option>
+              <option value="full">Série completa (2015 a 2025)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="stats-grid stats-grid-3" style="margin-top:22px; margin-bottom:0;">
+          <article class="stat-card primary">
+            <span class="stat-label" id="cons-label-year">Total em 2025</span>
+            <div class="stat-value" id="cons-total-kg">—</div>
+            <p class="stat-desc" id="cons-source-note">CIESP · números homologados (cocaína e maconha).</p>
+          </article>
+          <article class="stat-card">
+            <span class="stat-label" id="cons-label-delta">Variação anual</span>
+            <div class="stat-value" id="cons-delta">—</div>
+            <p class="stat-desc" id="cons-delta-note">Comparativo em relação ao ano anterior.</p>
+          </article>
+          <article class="stat-card">
+            <span class="stat-label">Parcial 2026 (jan a nov)</span>
+            <div class="stat-value stat-alert">62.086,48 kg</div>
+            <p class="stat-desc">+50,7% frente a jan–nov/2025 (41.205,81 kg) nos meses comuns.</p>
+          </article>
+        </div>
+      </article>
+
+      <article class="panel-card ig-card">
+        <h2>Marcos da série histórica</h2>
+        <ol class="ig-timeline" id="ig-timeline"></ol>
+        <div class="ig-detail" id="ig-timeline-detail" aria-live="polite"></div>
+        <p class="panel-footnote">Clique em cada ano para ver o volume em quilogramas e a variação em relação ao ano anterior.</p>
+      </article>
+
+      <article class="panel-card">
+        <h2>Evolução anual do peso apreendido (kg)</h2>
+        <div class="echart-box" id="chart-consolidated"></div>
+        <p class="panel-footnote">Totais anuais oficiais em quilogramas (cocaína + maconha e derivados) para o Amazonas.</p>
+      </article>
+
+      <article class="panel-card">
+        <div class="card-header-row">
+          <h2>Tabela oficial da série anual (2015 a 2025)</h2>
+          <button type="button" id="btn-export-consolidated" class="primary-btn">Baixar série consolidada (CSV)</button>
+        </div>
+        <div class="table-wrap">
+          <table id="table-consolidated">
+            <thead>
+              <tr>
+                <th>Ano</th>
+                <th>Publicação</th>
+                <th>Indicador</th>
+                <th class="num">Total anual (kg)</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="panel-footnote">Fonte: CIESP / MJSP Sinesp VDE · Base anual oficial em quilogramas.</p>
+      </article>
+    </section>
+
+    <!-- MODO 2: DADOS DESAGREGADOS PARA ANÁLISE -->
+    <section class="mode-panel" id="mode-disaggregated">
+      <section class="filters-card" aria-label="Filtros do painel">
+        <div class="filters-row">
+          <div class="filter-field">
+            <span class="filter-label">Anos</span>
+            <details class="multi" id="filter-years">
+              <summary><span class="multi-text">2026</span></summary>
+              <div class="multi-body">
+                <div class="multi-actions">
+                  <button type="button" class="link-btn" data-clear="years">Limpar</button>
+                </div>
+                <div class="options" id="opts-years"></div>
+              </div>
+            </details>
+          </div>
+
+          <div class="filter-field">
+            <span class="filter-label">Meses</span>
+            <details class="multi" id="filter-months">
+              <summary><span class="multi-text">11 selecionados</span></summary>
+              <div class="multi-body">
+                <div class="multi-actions">
+                  <button type="button" class="link-btn" data-all="months">Todos (JAN a DEZ)</button>
+                  <button type="button" class="link-btn" data-clear="months">Limpar</button>
+                </div>
+                <div class="options" id="opts-months"></div>
+              </div>
+            </details>
+          </div>
+
+          <div class="filter-field">
+            <span class="filter-label">Municípios</span>
+            <details class="multi" id="filter-muns">
+              <summary><span class="multi-text">Todos os municípios</span></summary>
+              <div class="multi-body">
+                <input type="search" class="multi-search" placeholder="Filtrar município..." data-search="muns" />
+                <div class="multi-actions">
+                  <button type="button" class="link-btn" data-clear="muns">Limpar seleção</button>
+                </div>
+                <div class="options" id="opts-muns"></div>
+              </div>
+            </details>
+          </div>
+
+          <div class="filter-field">
+            <span class="filter-label">Substância</span>
+            <details class="multi" id="filter-substances">
+              <summary><span class="multi-text">Maconha e cocaína</span></summary>
+              <div class="multi-body">
+                <div class="multi-actions">
+                  <button type="button" class="link-btn" data-clear="substances">Todas</button>
+                </div>
+                <div class="options" id="opts-substances"></div>
+              </div>
+            </details>
+          </div>
+
+          <div class="filter-action-cell">
+            <button type="button" id="btn-reset" class="primary-btn">Limpar filtros</button>
+          </div>
+        </div>
+      </section>
+
+      <div class="active-filters-bar" id="active-filters-bar"></div>
+
+      <section class="stats-grid">
+        <article class="stat-card primary">
+          <span class="stat-label">Peso classificado</span>
+          <div class="stat-value" id="kpi-total-kg">62.079,01 kg</div>
+          <p class="stat-desc" id="kpi-seizures-note">4.076 registros de apreensão · 3.854 BOs identificados.</p>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">Maconha e derivados</span>
+          <div class="stat-value" id="kpi-maconha-kg" style="color:#c85a32;">53.326,64 kg</div>
+          <p class="stat-desc" id="kpi-maconha-pct">85,9% do peso classificado (inclui skunk e maconha).</p>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">Cocaína e derivados</span>
+          <div class="stat-value" id="kpi-cocaina-kg" style="color:#0f4c5c;">8.752,37 kg</div>
+          <p class="stat-desc" id="kpi-cocaina-pct">14,1% do peso classificado (inclui pasta base e oxi).</p>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">Variação anual (meses comuns)</span>
+          <div class="stat-value stat-alert" id="kpi-delta">+50,7%</div>
+          <p class="stat-desc" id="kpi-delta-note">+20.880,67 kg vs 2025.</p>
+        </article>
+      </section>
+
+      <!-- Infográficos exclusivos de Drogas: Composição & Logística Fluvial -->
+      <section class="ig-section" aria-label="Composição e logística das apreensões">
+        <article class="panel-card ig-card ig-card-tint">
+          <h2>Composição por substância e apresentação</h2>
+          <div class="drug-split-bar" id="ig-drug-split"></div>
+          <div class="ig-anatomy" id="ig-presentations" style="margin-top:12px;"></div>
+          <div class="ig-detail" id="ig-drug-detail" aria-live="polite"></div>
+          <p class="panel-footnote">Peso direto classificado exclusivamente nas colunas de maconha e cocaína (kg).</p>
+        </article>
+
+        <article class="panel-card ig-card">
+          <h2>Logística do tráfico e atuação policial</h2>
+          <div class="ig-anatomy" id="ig-logistics"></div>
+          <div class="ig-detail" id="ig-logistics-detail" aria-live="polite"></div>
+          <p class="panel-footnote" id="narrative-summary">Resumo dinâmico calculado sobre o recorte atual.</p>
+        </article>
+      </section>
+
+      <nav class="tabs-bar" aria-label="Seções de análise">
+        <button type="button" class="tab-btn active" data-tab="substances">Substâncias e evolução</button>
+        <button type="button" class="tab-btn" data-tab="routes">Rotas, modais e forças</button>
+        <button type="button" class="tab-btn" data-tab="territory">Território e rotas fluviais</button>
+        <button type="button" class="tab-btn" data-tab="methodology">Metodologia e conferência</button>
+      </nav>
+
+      <!-- Aba 1: Substâncias e evolução -->
+      <section class="tab-panel active" id="tab-substances">
+        <div class="charts-grid-2">
+          <article class="panel-card">
+            <h2>Evolução mensal: Maconha vs. Cocaína (kg)</h2>
+            <div class="echart-box" id="chart-monthly"></div>
+            <p class="panel-footnote">Comparação mensal do peso apreendido por grupo de substância. Clique em um mês para filtrar.</p>
+          </article>
+          <article class="panel-card">
+            <h2>Comparativo anual nos mesmos meses (kg)</h2>
+            <div class="echart-box" id="chart-years"></div>
+            <p class="panel-footnote">Total acumulado nos meses selecionados entre 2022 e 2026. Clique em uma barra para filtrar.</p>
+          </article>
+        </div>
+        <div class="charts-grid-2">
+          <article class="panel-card">
+            <h2>Apresentações com peso direto (kg)</h2>
+            <div class="bars-list" id="bars-presentations"></div>
+            <p class="panel-footnote">Skunk, maconha, cocaína, pasta base e oxi registrados com peso direto.</p>
+          </article>
+          <article class="panel-card">
+            <h2>Naturezas registradas (kg)</h2>
+            <div class="bars-list" id="bars-natures"></div>
+            <p class="panel-footnote">Enquadramentos penais predominantes (Lei nº 11.343/2006).</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- Aba 2: Rotas, modais e forças -->
+      <section class="tab-panel" id="tab-routes">
+        <div class="charts-grid-2">
+          <article class="panel-card">
+            <h2>Delegacias e forças policiais (kg)</h2>
+            <div class="bars-list" id="bars-forces"></div>
+            <p class="panel-footnote">Unidades e forças integradas (DRCO, DEPRE, FICCO, COE, DENARC e DIPs) com maior volume apreendido.</p>
+          </article>
+          <article class="panel-card">
+            <h2>Tipos de local / modal (kg)</h2>
+            <div class="bars-list" id="bars-modals"></div>
+            <p class="panel-footnote">Embarcações respondem por mais da metade de toda a droga apreendida no estado.</p>
+          </article>
+          <article class="panel-card">
+            <h2>Locais específicos de apreensão (kg)</h2>
+            <div class="bars-list" id="bars-specific"></div>
+            <p class="panel-footnote">Detalhamento de embarcações (barco, lancha, balsa, bote) e ambientes terrestres.</p>
+          </article>
+          <article class="panel-card">
+            <h2>Completude dos campos na base</h2>
+            <div class="bars-list" id="bars-completeness"></div>
+            <p class="panel-footnote">Proporção de registros com preenchimento válido (não nulo).</p>
+          </article>
+        </div>
+        <article class="panel-card">
+          <h2>Concentração por turno e dia da semana (kg)</h2>
+          <div class="echart-box echart-tall" id="chart-heatmap"></div>
+          <p class="panel-footnote">Distribuição do peso apreendido por turno e dia da semana do fato.</p>
+        </article>
+        <div class="charts-grid-2">
+          <article class="panel-card">
+            <h2>Turno do fato (kg)</h2>
+            <div class="echart-box" id="chart-shifts"></div>
+            <p class="panel-footnote">O período noturno concentra 38,6% do volume apreendido.</p>
+          </article>
+          <article class="panel-card">
+            <h2>Dia da semana (kg)</h2>
+            <div class="echart-box" id="chart-weekdays"></div>
+            <p class="panel-footnote">Distribuição semanal em quilogramas.</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- Aba 3: Território e rotas fluviais -->
+      <section class="tab-panel" id="tab-territory">
+        <div class="charts-grid-ratio">
+          <article class="panel-card ig-card">
+            <h2>Mapa territorial de apreensões (kg)</h2>
+            <div class="cap-int-bar" id="cap-int-bar"></div>
+            <div class="am-svg-wrap" id="am-svg-wrap">
+              <svg id="am-svg-map" class="am-svg-map" viewBox="0 0 800 520" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Mapa vetorial dos 62 municípios do Amazonas"></svg>
+              <div id="am-svg-tooltip" class="am-svg-tooltip" hidden></div>
+            </div>
+            <div class="am-svg-legend">
+              <span><i class="am-leg-swatch" style="background:#f1f5f9;border:1px solid #cbd5e1"></i> Sem registros</span>
+              <span><i class="am-leg-swatch" style="background:#a7f3d0"></i> Menor volume</span>
+              <span><i class="am-leg-swatch" style="background:#059669"></i> Volume intermediário</span>
+              <span><i class="am-leg-swatch" style="background:#0b4f3f"></i> Maior volume</span>
+              <span><i class="am-leg-dot"></i> Sede municipal</span>
+            </div>
+            <p class="panel-footnote">Interior concentra 61,2% do peso apreendido com destaque para os eixos do Solimões e Negro.</p>
+          </article>
+          <article class="panel-card ig-card">
+            <h2>Macrorregiões (comparação anual em kg)</h2>
+            <div class="ig-regions ig-regions-panel" id="ig-regions"></div>
+            <p class="panel-footnote">Peso apreendido por macrorregião e variação em relação ao mesmo período do ano anterior.</p>
+          </article>
+        </div>
+        <div class="charts-grid-2" style="margin-bottom:18px;">
+          <article class="panel-card">
+            <h2>Evolução anual das macrorregiões do interior (kg)</h2>
+            <div class="echart-box" id="chart-region-years"></div>
+            <p class="panel-footnote">Série comparativa nos mesmos meses selecionados, destacando os corredores do interior.</p>
+          </article>
+          <article class="panel-card">
+            <h2>Principais bairros com apreensões em Manaus (kg)</h2>
+            <div class="bars-list" id="bars-neighborhoods"></div>
+            <p class="panel-footnote">Zonas portuárias e eixos de escoamento na capital (Tarumã-Açu, Colônia Antônio Aleixo, Aleixo).</p>
+          </article>
+        </div>
+        <article class="panel-card">
+          <div class="card-header-row">
+            <h2>Consulta municipal (kg)</h2>
+            <button type="button" id="btn-export-muni" class="primary-btn">Baixar base municipal (CSV)</button>
+          </div>
+          <div class="table-wrap">
+            <table id="table-muni">
+              <thead>
+                <tr><th>Município</th><th>Região</th><th class="num">Peso (kg)</th></tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <p class="panel-footnote">Contagem em quilogramas por município do fato registrado.</p>
+        </article>
+      </section>
+
+      <!-- Aba 4: Metodologia e conferência -->
+      <section class="tab-panel" id="tab-methodology">
+        <div class="method-grid">
+          <article class="method-card">
+            <h3>Unidade de medida</h3>
+            <p>Quilogramas (kg) classificados exclusivamente em maconha e cocaína (incluindo derivados como skunk, pasta base e oxi).</p>
+          </article>
+          <article class="method-card">
+            <h3>Fontes oficiais</h3>
+            <p>MJSP / Sinesp VDE (2015–out/2026), CIESP homologados (2016–2025) e planilhas de produção CIESP 2022–nov/2026.</p>
+          </article>
+          <article class="method-card">
+            <h3>Exclusões e limpeza</h3>
+            <p>Remoção de duplicados exatos, registros posteriores a novembro/2026 e linhas sem data ou conteúdo classificado.</p>
+          </article>
+        </div>
+
+        <article class="panel-card" style="margin-top:16px;margin-bottom:16px;">
+          <h2>Conferência da preparação da base (2022 a 2026)</h2>
+          <div class="table-wrap">
+            <table id="table-prep-audit">
+              <thead>
+                <tr>
+                  <th>Ano</th>
+                  <th class="num">Lidos</th>
+                  <th class="num">Incluídos</th>
+                  <th class="num">Duplicados removidos</th>
+                  <th class="num">Fora do período / sem data</th>
+                  <th>Observação</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <p class="panel-footnote">Auditoria das abas "BANCO" (2022) e "DROGAS" (2023–2026) até novembro de 2026.</p>
+        </article>
+
+        <div class="accordions">
+          <details class="acc" open>
+            <summary>Como interpretar os números consolidados</summary>
+            <p>A unidade de contagem dos consolidados é o peso em quilogramas (kg), e não pessoas, boletins de ocorrência ou porções unitárias. Cocaína e maconha incluem suas respectivas apresentações e derivados (como skunk, pasta base e oxi).</p>
+            <p>A série mensal utiliza o MJSP / Sinesp VDE (âmbito estadual, 2015 a outubro de 2026); registros da Polícia Federal não são somados como fonte extra. Novembro de 2026 foi complementado com a planilha de produção do CIESP. Em caso de divergência, prevalecem os totais anuais homologados pelo CIESP sem rateio artificial.</p>
+          </details>
+          <details class="acc">
+            <summary>Preparação da base desagregada e peso classificado</summary>
+            <p>Utiliza as abas de produção "BANCO" (2022) e "DROGAS" (2023 a 2026), com corte em novembro de 2026 e remoção de duplicados exatos. O peso classificado considera exclusivamente as colunas "COCAÍNA APREENDIDA (KG)" e "MACONHA APREENDIDA (KG)", que podem refletir conversões padronizadas de porções/trouxas e não substituem laudo pericial definitivo.</p>
+          </details>
+          <details class="acc">
+            <summary>Como ler as variações</summary>
+            <p>Quando um dos valores comparados é inferior a 30, a mudança é apresentada em números absolutos (“mais X” ou “menos X”), sem percentual. Com ambos os valores a partir de 30, usa-se a variação percentual. Valores iguais indicam “Sem alteração”; dados ausentes não são tratados como zero.</p>
+          </details>
+        </div>
+      </section>
+    </section>
+
+    <footer class="utility-footer">
+      Em situação de emergência, ligue <strong>190</strong> (Polícia Militar) ou <strong>181</strong> (Disque-Denúncia SSP-AM). · <strong>CIESP / SEAGI / SSP-AM</strong> · Apreensões de drogas (kg).
+    </footer>
+  </main>
+
+  <script src="/static/app.js?v=1"></script>
+</body>
+</html>

@@ -133,6 +133,14 @@ export const STREAMLIT_PANELS: StreamlitPanelLink[] = [
     streamlitUrl: buildStreamlitUrl('apreensao-drogas', 8503, '/?painel=drogas'),
   },
   {
+    id: 'apreensao-drogas-infografico',
+    title: 'Apreensões de drogas · Versão Infográfico',
+    description: 'Série em kg (2015–2026), composição maconha vs. cocaína e rotas fluviais.',
+    group: 'Indicadores criminais',
+    iconKey: 'drogas',
+    streamlitUrl: buildStreamlitUrl('apreensao-drogas-infografico', 8508),
+  },
+  {
     id: 'apreensao-armas',
     title: 'Apreensões de armas',
     description: 'Armas de fogo e artesanais retiradas de circulação por mês.',
