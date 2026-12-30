@@ -18,6 +18,7 @@ from data_engine import (
     DF_CONSOLIDATED,
     PARTIAL_YEAR,
     compute_snapshot,
+    export_filtered_csv,
 )
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -158,6 +159,7 @@ def get_snapshot(
         "capital_interior_yoy": snap.capital_interior_yoy,
         "region_years": snap.region_years,
         "territory_natures": snap.territory_natures,
+        "manaus_detail": snap.manaus_detail,
         "consolidated": snap.consolidated,
         "partial_year": PARTIAL_YEAR,
         "comparison": snap.comparison,
@@ -202,6 +204,73 @@ def export_consolidated() -> Response:
         content=csv_text.encode("utf-8-sig"),
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": 'attachment; filename="ssp-am-idoso-consolidado-2022-2025.csv"'},
+    )
+
+
+@app.get("/api/export/filtered.csv")
+def export_filtered(
+    years: Annotated[list[int] | None, Query()] = None,
+    months: Annotated[list[str] | None, Query()] = None,
+    muns: Annotated[list[str] | None, Query()] = None,
+    natures: Annotated[list[str] | None, Query()] = None,
+    age: Annotated[list[str] | None, Query()] = None,
+    sex: Annotated[list[str] | None, Query()] = None,
+    race: Annotated[list[str] | None, Query()] = None,
+    education: Annotated[list[str] | None, Query()] = None,
+    location: Annotated[list[str] | None, Query()] = None,
+    relationship: Annotated[list[str] | None, Query()] = None,
+    shift: Annotated[list[str] | None, Query()] = None,
+    weekday: Annotated[list[str] | None, Query()] = None,
+    station: Annotated[list[str] | None, Query()] = None,
+    delay: Annotated[list[str] | None, Query()] = None,
+    domestic: Annotated[list[str] | None, Query()] = None,
+) -> Response:
+    csv_text = export_filtered_csv(
+        selected_years=years if years else [ALL_YEARS[0]],
+        selected_months=months if months else DEFAULT_MONTHS,
+        selected_muns=muns or [],
+        selected_natures=natures or [],
+        extra_filters={
+            "age": age or [],
+            "sex": sex or [],
+            "race": race or [],
+            "education": education or [],
+            "location": location or [],
+            "relationship": relationship or [],
+            "shift": shift or [],
+            "weekday": weekday or [],
+            "station": station or [],
+            "delay": delay or [],
+            "domestic": domestic or [],
+        },
+    )
+    return Response(
+        content=csv_text.encode("utf-8-sig"),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="ssp-am-idoso-recorte-filtrado.csv"'},
+    )
+
+
+@app.get("/api/export/methodology.txt")
+def export_methodology() -> Response:
+    txt = (
+        "SSP-AM / CIESP — NOTA DE REPRODUTIBILIDADE\n"
+        "Painel: Crimes contra a Pessoa Idosa (60+ anos · Amazonas)\n\n"
+        "1. UNIDADES DE CONTAGEM\n"
+        "- Vítimas identificadas: contagem distinta de ID_VITIMA_ANONIMIZADO no recorte filtrado.\n"
+        "- Vínculos vítima-natureza: contagem distinta de ID_VITIMA_NATUREZA_ANONIMIZADO no recorte filtrado.\n\n"
+        "2. SÉRIE CONSOLIDADA VS. RECORTE DESAGREGADO\n"
+        "- Números consolidados: anos completos anteriores (2022–2025).\n"
+        "- Dados desagregados: permitem cruzar mês, município, bairro/DIP e perfil da pessoa idosa.\n\n"
+        "3. REGRAS DE LEITURA\n"
+        "- Recorte etário de 60 anos ou mais na data do fato.\n"
+        "- Localização baseada em MUNICIPIO_FATO e BAIRRO_FATO / delegacia de registro.\n"
+        "- Regra DASP de variação: < 30 em valor absoluto; >= 30 em percentual nos meses comuns.\n"
+    )
+    return Response(
+        content=txt.encode("utf-8"),
+        media_type="text/plain; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="como-reproduzir-contagens-idoso.txt"'},
     )
 
 

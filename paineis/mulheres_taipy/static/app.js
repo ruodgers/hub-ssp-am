@@ -38,6 +38,9 @@
     relationship: [],
     shift: [],
     weekday: [],
+    situation: "consumado",
+    manausView: "bairros",
+    kernelRadius: 300,
     charts: {},
   };
 
@@ -52,6 +55,7 @@
     state.muns.forEach((m) => p.append("muns", m));
     state.natures.forEach((n) => p.append("natures", n));
     EXTRA_KEYS.forEach((k) => (state[k] || []).forEach((v) => p.append(k, v)));
+    p.set("situation", state.situation || "consumado");
     return p.toString();
   }
 
@@ -205,9 +209,12 @@
         const dataAttr = crossKey ? `data-cross-key="${crossKey}" data-cross-val="${String(label).replace(/"/g, "&quot;")}"` : "";
         const warnCls = isPctOnly && val < 30 ? " warn" : "";
         const targetMark = isPctOnly ? '<span class="barrow-target" style="left:80%" title="Meta de completude: 80%"></span>' : "";
+        const badgeHtml = isPctOnly && r.Nivel
+          ? `<span class="comp-badge ${r.Nivel === "Elevado" ? "high" : r.Nivel === "Intermediário" ? "mid" : "low"}">${esc(r.Nivel)}</span>`
+          : "";
         return `
           <div class="${cls}" ${dataAttr}>
-            <span class="barrow-label">${label}</span>
+            <span class="barrow-label">${esc(label)}${badgeHtml}</span>
             <div class="barrow-track">
               <div class="barrow-fill ${useAccent ? "accent" : ""}${warnCls}" style="width:${width}%"></div>
               ${targetMark}
@@ -1556,6 +1563,8 @@
       renderRegionInfographic(data);
       renderRegionYearsChart(data.region_years);
       renderTerritoryNaturesChart(data.territory_natures);
+      renderManausDetail(data);
+      renderKernelManaus(data);
 
       renderTables(data.municipalities, data.consolidated);
       renderConsolidatedSummary(data.consolidated);
@@ -1608,12 +1617,53 @@
       state.months = [...state.meta.default_months];
       state.muns = [];
       state.natures = [];
+      state.situation = "consumado";
+      const sitEl = document.getElementById("filter-situation");
+      if (sitEl) sitEl.value = "consumado";
       EXTRA_KEYS.forEach((k) => { state[k] = []; });
       syncCheckboxes();
       updateSummaries();
       renderActiveFiltersBar();
       loadSnapshot();
     });
+
+    const sitEl = document.getElementById("filter-situation");
+    if (sitEl) {
+      sitEl.addEventListener("change", () => {
+        state.situation = sitEl.value || "consumado";
+        loadSnapshot();
+      });
+    }
+
+    document.querySelectorAll("[data-manaus-view]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.manausView = btn.dataset.manausView;
+        document.querySelectorAll("[data-manaus-view]").forEach((b) => b.classList.toggle("is-active", b === btn));
+        if (state.lastData) renderManausDetail(state.lastData);
+      });
+    });
+
+    document.querySelectorAll("[data-kernel-radius]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.kernelRadius = Number(btn.dataset.kernelRadius || 300);
+        document.querySelectorAll("[data-kernel-radius]").forEach((b) => b.classList.toggle("is-active", b === btn));
+        if (state.lastData) renderKernelManaus(state.lastData);
+      });
+    });
+
+    const expFilteredBtn = document.getElementById("btn-export-filtered");
+    if (expFilteredBtn) {
+      expFilteredBtn.addEventListener("click", () => {
+        window.location.href = `/api/export/filtered.csv?${buildQuery()}`;
+      });
+    }
+
+    const expMethBtn = document.getElementById("btn-export-methodology");
+    if (expMethBtn) {
+      expMethBtn.addEventListener("click", () => {
+        window.location.href = "/api/export/methodology.txt";
+      });
+    }
 
     document.getElementById("cons-year").addEventListener("change", () => {
       igState.timelineYear = null;
@@ -1652,6 +1702,67 @@
     window.addEventListener("resize", () => {
       Object.values(state.charts).forEach((c) => c.resize());
     });
+  }
+
+  function renderManausDetail(data) {
+    const md = data?.manaus_detail;
+    const kpisEl = document.getElementById("manaus-kpis");
+    const covEl = document.getElementById("manaus-coverage-detail");
+    if (!md || !kpisEl) return;
+
+    const isDips = state.manausView === "dips";
+    const list = isDips ? md.dips : md.bairros;
+    kpisEl.innerHTML = `
+      <span>Total em Manaus: <strong>${fmtInt(md.total)}</strong></span>
+      <span>Cobertura de bairros: <strong>${fmtPct(md.bairros_cov)}</strong> (${fmtInt(md.bairros_ok)})</span>
+      <span>Cobertura de DIPs: <strong>${fmtPct(md.dips_cov)}</strong> (${fmtInt(md.dips_ok)})</span>
+    `;
+    renderBars("bars-manaus-detail", list, "Nome", "Registros", md.total || 1, isDips, false);
+    if (covEl) {
+      covEl.textContent = `No recorte selecionado, Manaus soma ${fmtInt(md.total)} registros por natureza. O campo de bairro possui preenchimento válido em ${fmtPct(md.bairros_cov)} dos casos (${fmtInt(md.bairros_ok)} registros) e a identificação da unidade policial (DIP/delegacia) alcança ${fmtPct(md.dips_cov)} (${fmtInt(md.dips_ok)} registros).`;
+    }
+  }
+
+  function renderKernelManaus(data) {
+    const md = data?.manaus_detail;
+    const badgeEl = document.getElementById("kernel-coverage-badge");
+    const canvasWrap = document.getElementById("kernel-canvas-wrap");
+    if (!md || !canvasWrap) return;
+
+    if (badgeEl) {
+      badgeEl.textContent = `Cobertura de coordenadas: ${fmtPct(md.coord_cov)} (${fmtInt(md.coord_ok)} pontos)`;
+    }
+    renderBars("bars-kernel-top", (md.bairros || []).slice(0, 8), "Nome", "Registros", md.total || 1, false, false);
+
+    if (!md.has_coords || !md.kernel_points || !md.kernel_points.length) {
+      canvasWrap.innerHTML = `
+        <div class="kernel-fallback-note">
+          <strong>Base LGPD sem coordenadas geográficas individuais (raio configurado: ${state.kernelRadius} m).</strong><br/>
+          O arquivo CSV anônimo carregado omite latitude e longitude exatas para proteção das vítimas. A concentração territorial na capital é exibida ao lado pelos bairros com maior volume de registros.
+        </div>
+      `;
+      return;
+    }
+
+    const pts = md.kernel_points;
+    const lats = pts.map((p) => p[0]);
+    const lons = pts.map((p) => p[1]);
+    const minLat = Math.min(...lats);
+    const maxLat = Math.max(...lats);
+    const minLon = Math.min(...lons);
+    const maxLon = Math.max(...lons);
+    const spanLat = Math.max(maxLat - minLat, 0.01);
+    const spanLon = Math.max(maxLon - minLon, 0.01);
+    const blurR = state.kernelRadius <= 150 ? 4 : state.kernelRadius <= 300 ? 7 : 12;
+
+    const circles = pts
+      .map((p) => {
+        const x = 16 + ((p[1] - minLon) / spanLon) * 348;
+        const y = 244 - ((p[0] - minLat) / spanLat) * 228;
+        return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${blurR}" fill="${ACCENT}" fill-opacity="0.16" />`;
+      })
+      .join("");
+    canvasWrap.innerHTML = `<svg viewBox="0 0 380 260" style="width:100%;height:260px;" role="img" aria-label="Densidade Kernel de Manaus">${circles}</svg>`;
   }
 
   async function init() {

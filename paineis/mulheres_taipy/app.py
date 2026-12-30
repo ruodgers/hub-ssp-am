@@ -17,6 +17,7 @@ from data_engine import (
     DF_CONSOLIDATED,
     PARTIAL_YEAR,
     compute_snapshot,
+    export_filtered_csv,
 )
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -75,6 +76,7 @@ def _run_snapshot(
     relationship: list[str] | None,
     shift: list[str] | None,
     weekday: list[str] | None,
+    situation: str = "consumado",
 ):
     return compute_snapshot(
         selected_years=years if years else [ALL_YEARS[0]],
@@ -92,6 +94,7 @@ def _run_snapshot(
             "shift": shift or [],
             "weekday": weekday or [],
         },
+        situation=situation,
     )
 
 
@@ -110,11 +113,12 @@ def get_snapshot(
     relationship: Annotated[list[str] | None, Query()] = None,
     shift: Annotated[list[str] | None, Query()] = None,
     weekday: Annotated[list[str] | None, Query()] = None,
+    situation: Annotated[str, Query()] = "consumado",
 ) -> dict:
     snap = _run_snapshot(
         years, months, muns, natures,
         age, race, marital, education, profession,
-        location, relationship, shift, weekday,
+        location, relationship, shift, weekday, situation,
     )
 
     return {
@@ -149,6 +153,7 @@ def get_snapshot(
         "capital_interior_yoy": snap.capital_interior_yoy,
         "region_years": snap.region_years,
         "territory_natures": snap.territory_natures,
+        "manaus_detail": snap.manaus_detail,
         "consolidated": DF_CONSOLIDATED.to_dicts(),
         "partial_year": PARTIAL_YEAR,
         "comparison": snap.comparison,
@@ -170,11 +175,12 @@ def export_municipalities(
     relationship: Annotated[list[str] | None, Query()] = None,
     shift: Annotated[list[str] | None, Query()] = None,
     weekday: Annotated[list[str] | None, Query()] = None,
+    situation: Annotated[str, Query()] = "consumado",
 ) -> Response:
     snap = _run_snapshot(
         years, months, muns, natures,
         age, race, marital, education, profession,
-        location, relationship, shift, weekday,
+        location, relationship, shift, weekday, situation,
     )
     csv_text = snap.muni_filtered.select(["Municipio", "Regiao", "Registros"]).write_csv(separator=";")
     return Response(
@@ -191,6 +197,72 @@ def export_consolidated() -> Response:
         content=csv_text.encode("utf-8-sig"),
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": 'attachment; filename="ssp-am-mulheres-consolidado-2015-2025.csv"'},
+    )
+
+
+@app.get("/api/export/filtered.csv")
+def export_filtered(
+    years: Annotated[list[int] | None, Query()] = None,
+    months: Annotated[list[str] | None, Query()] = None,
+    muns: Annotated[list[str] | None, Query()] = None,
+    natures: Annotated[list[str] | None, Query()] = None,
+    age: Annotated[list[str] | None, Query()] = None,
+    race: Annotated[list[str] | None, Query()] = None,
+    marital: Annotated[list[str] | None, Query()] = None,
+    education: Annotated[list[str] | None, Query()] = None,
+    profession: Annotated[list[str] | None, Query()] = None,
+    location: Annotated[list[str] | None, Query()] = None,
+    relationship: Annotated[list[str] | None, Query()] = None,
+    shift: Annotated[list[str] | None, Query()] = None,
+    weekday: Annotated[list[str] | None, Query()] = None,
+    situation: Annotated[str, Query()] = "consumado",
+) -> Response:
+    csv_text = export_filtered_csv(
+        selected_years=years if years else [ALL_YEARS[0]],
+        selected_months=months if months else DEFAULT_MONTHS,
+        selected_muns=muns or [],
+        selected_natures=natures or [],
+        extra_filters={
+            "age": age or [],
+            "race": race or [],
+            "marital": marital or [],
+            "education": education or [],
+            "profession": profession or [],
+            "location": location or [],
+            "relationship": relationship or [],
+            "shift": shift or [],
+            "weekday": weekday or [],
+        },
+        situation=situation,
+    )
+    return Response(
+        content=csv_text.encode("utf-8-sig"),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="ssp-am-mulheres-recorte-filtrado.csv"'},
+    )
+
+
+@app.get("/api/export/methodology.txt")
+def export_methodology() -> Response:
+    txt = (
+        "SSP-AM / CIESP — NOTA DE REPRODUTIBILIDADE\n"
+        "Painel: Mulheres Vítimas de Violência Doméstica (Amazonas)\n\n"
+        "1. UNIDADES DE CONTAGEM\n"
+        "- Mulheres únicas: contagem distinta de ID_VITIMA_ANONIMIZADO no recorte filtrado.\n"
+        "- Vínculos vítima-natureza: contagem distinta de ID_VITIMA_NATUREZA_ANONIMIZADO no recorte filtrado.\n"
+        "Uma mesma mulher pode registrar mais de uma natureza ou mais de uma ocorrência no período.\n\n"
+        "2. SÉRIE CONSOLIDADA VS. RECORTE DESAGREGADO\n"
+        "- Números consolidados: anos com 12 meses completos fechados (2022–2025).\n"
+        "- Dados desagregados: permitem cruzar mês, município, situação do crime (IND_TENTATIVA) e perfil.\n\n"
+        "3. REGRAS DE LEITURA\n"
+        "- PERSEGUIÇÃO e PERSEGUIÇÃO (STALKING) são mantidas separadas conforme tipificação na fonte.\n"
+        "- O recorte territorial utiliza MUNICIPIO_FATO (local do fato) e BAIRRO_FATO / delegacia de registro.\n"
+        "- A variação anual (YoY) compara exclusivamente os meses com cobertura comum ao ano de referência.\n"
+    )
+    return Response(
+        content=txt.encode("utf-8"),
+        media_type="text/plain; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="como-reproduzir-contagens-mulheres.txt"'},
     )
 
 

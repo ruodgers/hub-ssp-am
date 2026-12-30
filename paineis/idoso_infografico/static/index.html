@@ -4,10 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Crimes contra a pessoa idosa · SSP-AM</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23123c24'/%3E%3Ctext x='16' y='21' text-anchor='middle' font-family='sans-serif' font-weight='800' font-size='13' fill='%23ffffff'%3ESSP%3C/text%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/style.css?v=3" />
+  <link rel="stylesheet" href="/static/style.css?v=4" />
   <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
 </head>
 <body>
@@ -203,6 +204,14 @@
 
       <div class="active-filters-bar" id="active-filters-bar"></div>
 
+      <section class="export-strip" aria-label="Exportação e reprodutibilidade">
+        <div class="export-strip-info" id="export-strip-info">Exportação fiel aos filtros ativos no recorte selecionado.</div>
+        <div class="export-strip-actions">
+          <button type="button" id="btn-export-filtered" class="export-btn">Baixar base filtrada · CSV</button>
+          <button type="button" id="btn-export-methodology" class="export-btn secondary">Como reproduzir as contagens · TXT</button>
+        </div>
+      </section>
+
       <section class="stats-grid">
         <article class="stat-card primary">
           <span class="stat-label">Vítimas identificadas</span>
@@ -276,7 +285,7 @@
       <section class="tab-panel" id="tab-profile">
         <article class="panel-card ig-card" style="margin-bottom:18px;">
           <h2>Síntese do perfil das vítimas (60 anos ou mais)</h2>
-          <div class="ig-flow" id="ig-profile-cards"></div>
+          <div class="ig-anatomy" id="ig-profile-cards"></div>
           <div class="ig-detail" id="ig-profile-detail" aria-live="polite"></div>
           <p class="panel-footnote">Unidade de contagem: vítima distinta no recorte, considerando a data de fato mais recente.</p>
         </article>
@@ -398,11 +407,51 @@
             <p class="panel-footnote">Participação relativa das principais naturezas dentro da Capital e dentro do Interior.</p>
           </article>
         </div>
-        <article class="panel-card" style="margin-bottom:18px;">
-          <h2>Principais bairros com registros em Manaus</h2>
-          <div class="bars-list" id="bars-neighborhoods"></div>
-          <p class="panel-footnote">Distribuição por bairro informado do fato na capital (completude de 97,4% na base).</p>
-        </article>
+        <div class="charts-grid-2" style="margin-bottom:18px;">
+          <article class="panel-card">
+            <div class="card-header-row">
+              <h2>Manaus em detalhe</h2>
+              <div class="seg-toggle" role="group" aria-label="Visão territorial de Manaus">
+                <button type="button" class="seg-btn is-active" data-manaus-view="bairros">Bairros de Manaus</button>
+                <button type="button" class="seg-btn" data-manaus-view="dips">DIPs de Manaus</button>
+              </div>
+            </div>
+            <div class="manaus-kpis" id="manaus-kpis"></div>
+            <div class="bars-list" id="bars-manaus-detail"></div>
+            <details class="manaus-expand-box">
+              <summary>Consultar valores e cobertura territorial</summary>
+              <div class="kernel-method-box" id="manaus-coverage-detail"></div>
+            </details>
+            <p class="panel-footnote">Distribuição interna da capital por bairro informado do fato ou unidade policial (DIP).</p>
+          </article>
+
+          <article class="panel-card">
+            <div class="card-header-row">
+              <h2>Densidade Kernel · Manaus</h2>
+              <div class="seg-toggle" role="group" aria-label="Raio de suavização Kernel">
+                <button type="button" class="seg-btn" data-kernel-radius="150">150 m</button>
+                <button type="button" class="seg-btn is-active" data-kernel-radius="300">300 m</button>
+                <button type="button" class="seg-btn" data-kernel-radius="600">600 m</button>
+              </div>
+            </div>
+            <div class="kernel-controls">
+              <span class="kernel-coverage-badge" id="kernel-coverage-badge">Cobertura de coordenadas: 0,0%</span>
+            </div>
+            <div class="kernel-grid">
+              <div class="kernel-canvas-wrap" id="kernel-canvas-wrap"></div>
+              <div>
+                <div class="bars-list" id="bars-kernel-top"></div>
+              </div>
+            </div>
+            <details class="manaus-expand-box">
+              <summary>Método e referência do mapa</summary>
+              <div class="kernel-method-box">
+                O mapa de densidade Kernel suaviza ocorrências georreferenciadas de Manaus em raio de 150 m, 300 m ou 600 m. Quando a base exportada omite coordenadas geográficas por diretriz LGPD, o painel preserva a análise espacial pela agregação de bairros e DIPs com indicador transparente de cobertura.
+              </div>
+            </details>
+            <p class="panel-footnote">Intensidade espacial na capital conforme disponibilidade de latitude e longitude na base carregada.</p>
+          </article>
+        </div>
         <article class="panel-card">
           <div class="card-header-row">
             <h2>Consulta municipal</h2>
@@ -490,6 +539,6 @@
     </footer>
   </main>
 
-  <script src="/static/app.js?v=4"></script>
+  <script src="/static/app.js?v=5"></script>
 </body>
 </html>

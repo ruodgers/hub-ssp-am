@@ -4,10 +4,11 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Mulheres vítimas de violência doméstica · SSP-AM</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%233b1654'/%3E%3Ctext x='16' y='21' text-anchor='middle' font-family='sans-serif' font-weight='800' font-size='13' fill='%23ffffff'%3ESSP%3C/text%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/style.css?v=26" />
+  <link rel="stylesheet" href="/static/style.css?v=27" />
   <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
 </head>
 <body>
@@ -144,7 +145,7 @@
     <!-- MODO 2: DADOS DESAGREGADOS PARA ANÁLISE -->
     <section class="mode-panel" id="mode-disaggregated">
       <section class="filters-card" aria-label="Filtros do painel">
-        <div class="filters-row">
+        <div class="filters-row" style="grid-template-columns: minmax(95px, 0.7fr) minmax(135px, 1.05fr) minmax(150px, 1.2fr) minmax(150px, 1.2fr) minmax(155px, 1.05fr) auto;">
           <div class="filter-field">
             <span class="filter-label">Anos</span>
             <details class="multi" id="filter-years">
@@ -200,6 +201,15 @@
             </details>
           </div>
 
+          <div class="filter-field">
+            <span class="filter-label">Situação do crime</span>
+            <select id="filter-situation" class="native-select" aria-label="Situação do crime">
+              <option value="consumado" selected>Consumado</option>
+              <option value="tentado">Tentado</option>
+              <option value="all">Tentado e consumado</option>
+            </select>
+          </div>
+
           <div class="filter-action-cell">
             <button type="button" id="btn-reset" class="primary-btn">Limpar filtros</button>
           </div>
@@ -207,6 +217,14 @@
       </section>
 
       <div class="active-filters-bar" id="active-filters-bar"></div>
+
+      <section class="export-strip" aria-label="Exportação e reprodutibilidade">
+        <div class="export-strip-info" id="export-strip-info">Exportação fiel aos filtros ativos no recorte selecionado.</div>
+        <div class="export-strip-actions">
+          <button type="button" id="btn-export-filtered" class="export-btn">Baixar base filtrada · CSV</button>
+          <button type="button" id="btn-export-methodology" class="export-btn secondary">Como reproduzir as contagens · TXT</button>
+        </div>
+      </section>
 
       <!-- 4 KPIs alinhados com explicação clara abaixo de cada número -->
       <section class="stats-grid">
@@ -397,6 +415,51 @@
             <p class="panel-footnote">Participação relativa das principais naturezas dentro da Capital e dentro do Interior.</p>
           </article>
         </div>
+        <div class="charts-grid-2" style="margin-bottom:18px;">
+          <article class="panel-card">
+            <div class="card-header-row">
+              <h2>Manaus em detalhe</h2>
+              <div class="seg-toggle" role="group" aria-label="Visão territorial de Manaus">
+                <button type="button" class="seg-btn is-active" data-manaus-view="bairros">Bairros de Manaus</button>
+                <button type="button" class="seg-btn" data-manaus-view="dips">DIPs de Manaus</button>
+              </div>
+            </div>
+            <div class="manaus-kpis" id="manaus-kpis"></div>
+            <div class="bars-list" id="bars-manaus-detail"></div>
+            <details class="manaus-expand-box">
+              <summary>Consultar valores e cobertura territorial</summary>
+              <div class="kernel-method-box" id="manaus-coverage-detail"></div>
+            </details>
+            <p class="panel-footnote">Distribuição interna da capital por bairro informado do fato ou unidade policial (DIP).</p>
+          </article>
+
+          <article class="panel-card">
+            <div class="card-header-row">
+              <h2>Densidade Kernel · Manaus</h2>
+              <div class="seg-toggle" role="group" aria-label="Raio de suavização Kernel">
+                <button type="button" class="seg-btn" data-kernel-radius="150">150 m</button>
+                <button type="button" class="seg-btn is-active" data-kernel-radius="300">300 m</button>
+                <button type="button" class="seg-btn" data-kernel-radius="600">600 m</button>
+              </div>
+            </div>
+            <div class="kernel-controls">
+              <span class="kernel-coverage-badge" id="kernel-coverage-badge">Cobertura de coordenadas: 0,0%</span>
+            </div>
+            <div class="kernel-grid">
+              <div class="kernel-canvas-wrap" id="kernel-canvas-wrap"></div>
+              <div>
+                <div class="bars-list" id="bars-kernel-top"></div>
+              </div>
+            </div>
+            <details class="manaus-expand-box">
+              <summary>Método e referência do mapa</summary>
+              <div class="kernel-method-box">
+                O mapa de densidade Kernel suaviza ocorrências georreferenciadas de Manaus em raio de 150 m, 300 m ou 600 m. Quando a base exportada omite coordenadas geográficas por diretriz LGPD, o painel preserva a análise espacial pela agregação de bairros e DIPs com indicador transparente de cobertura.
+              </div>
+            </details>
+            <p class="panel-footnote">Intensidade espacial na capital conforme disponibilidade de latitude e longitude na base carregada.</p>
+          </article>
+        </div>
         <article class="panel-card">
           <div class="card-header-row">
             <h2>Consulta municipal</h2>
@@ -480,6 +543,6 @@
     </footer>
   </main>
 
-  <script src="/static/app.js?v=26"></script>
+  <script src="/static/app.js?v=27"></script>
 </body>
 </html>

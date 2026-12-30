@@ -176,6 +176,7 @@ def load_raw_df() -> pl.DataFrame:
             pl.col("DIA_SEMANA_INICIO_FATO").fill_null("Não informado").alias("Dia"),
             pl.col("TIPO_RELACAO_ENVOLVIDOS").fill_null("Não informado").alias("Vinculo"),
             pl.col("NOME_DELEGACIA_REGISTRO").fill_null("Não informado").alias("Delegacia"),
+            pl.col("NOME_DELEGACIA_AFETO").fill_null("Não informado").alias("Delegacia_Afeto"),
             pl.col("IND_LEI_MARIA_DA_PENHA").fill_null("Não informado").alias("Domestica"),
         )
         .with_columns(
@@ -272,6 +273,7 @@ class ComputedSnapshot:
     capital_interior_yoy: dict
     region_years: dict
     territory_natures: list[dict]
+    manaus_detail: dict
 
 
 def fmt_int(value: int | float) -> str:
@@ -358,6 +360,106 @@ def _apply_extra_filters(df: pl.DataFrame, extra_filters: dict[str, list[str]] |
             upper_vals = [DAY_DISPLAY_TO_RAW.get(v, v) for v in upper_vals]
         df = df.filter(pl.col(col).str.to_uppercase().is_in(upper_vals))
     return df
+
+
+def _build_manaus_detail(filtered: pl.DataFrame) -> dict:
+    manaus_df = filtered.filter(pl.col("Municipio").str.to_uppercase() == "MANAUS")
+    total_n = int(manaus_df["ID_VITIMA_NATUREZA_ANONIMIZADO"].n_unique())
+    denom = max(total_n, 1)
+
+    bairros_valid = manaus_df.filter(
+        pl.col("Bairro").is_not_null()
+        & (pl.col("Bairro") != "Não informado")
+        & (pl.col("Bairro") != "NÃO INFORMADO")
+        & (pl.col("Bairro") != "")
+    )
+    bairros_ok = int(bairros_valid["ID_VITIMA_NATUREZA_ANONIMIZADO"].n_unique())
+    bairros_cov = round((bairros_ok / denom) * 100, 1)
+    bairros_list = [
+        {
+            "Nome": str(r["Bairro"]),
+            "Registros": int(r["Registros"]),
+            "Pct": round((int(r["Registros"]) / denom) * 100, 1),
+        }
+        for r in _group_unique(bairros_valid, "Bairro", "ID_VITIMA_NATUREZA_ANONIMIZADO", "Registros", limit=25).to_dicts()
+    ]
+
+    dips_df = manaus_df.with_columns(
+        pl.when(pl.col("Delegacia_Afeto").str.to_uppercase().str.contains("DIP"))
+        .then(pl.col("Delegacia_Afeto"))
+        .otherwise(pl.col("Delegacia"))
+        .alias("DIP_Unit")
+    )
+    dips_valid = dips_df.filter(
+        pl.col("DIP_Unit").is_not_null()
+        & (pl.col("DIP_Unit") != "Não informado")
+        & (pl.col("DIP_Unit") != "NÃO INFORMADO")
+        & (pl.col("DIP_Unit") != "")
+    )
+    dips_ok = int(dips_valid["ID_VITIMA_NATUREZA_ANONIMIZADO"].n_unique())
+    dips_cov = round((dips_ok / denom) * 100, 1)
+    dips_list = [
+        {
+            "Nome": str(r["DIP_Unit"]),
+            "Registros": int(r["Registros"]),
+            "Pct": round((int(r["Registros"]) / denom) * 100, 1),
+        }
+        for r in _group_unique(dips_valid, "DIP_Unit", "ID_VITIMA_NATUREZA_ANONIMIZADO", "Registros", limit=25).to_dicts()
+    ]
+
+    has_coords = ("LATITUDE" in manaus_df.columns) and ("LONGITUDE" in manaus_df.columns)
+    coord_ok = 0
+    kernel_points: list[list[float]] = []
+    if has_coords:
+        pts_df = manaus_df.filter(
+            pl.col("LATITUDE").is_not_null() & pl.col("LONGITUDE").is_not_null()
+        ).select(["LATITUDE", "LONGITUDE"])
+        coord_ok = int(pts_df.height)
+        for row in pts_df.head(2000).iter_rows():
+            try:
+                kernel_points.append([float(row[0]), float(row[1])])
+            except (TypeError, ValueError):
+                continue
+
+    return {
+        "total": total_n,
+        "bairros_ok": bairros_ok,
+        "bairros_cov": bairros_cov,
+        "bairros": bairros_list,
+        "dips_ok": dips_ok,
+        "dips_cov": dips_cov,
+        "dips": dips_list,
+        "has_coords": has_coords and coord_ok > 0,
+        "coord_ok": coord_ok,
+        "coord_cov": round((coord_ok / max(manaus_df.height, 1)) * 100, 1),
+        "kernel_points": kernel_points,
+    }
+
+
+def export_filtered_csv(
+    selected_years: list[int],
+    selected_months: list[str],
+    selected_muns: list[str],
+    selected_natures: list[str],
+    extra_filters: dict[str, list[str]] | None = None,
+) -> str:
+    years = sorted(selected_years) if selected_years else [_LATEST_YEAR]
+    months = [m for m in ALL_MONTHS if m in selected_months] if selected_months else DEFAULT_MONTHS
+    scope = DF_RAW.filter(pl.col("ANO_INICIO_FATO").is_in(years) & pl.col("Mes").is_in(months))
+    if selected_muns:
+        muns_upper = [m.strip().upper() for m in selected_muns if m and m.strip()]
+        scope = scope.filter(pl.col("Municipio").str.to_uppercase().is_in(muns_upper))
+    if selected_natures:
+        nats_upper = [n.strip().upper() for n in selected_natures if n and n.strip()]
+        scope = scope.filter(pl.col("Natureza").str.to_uppercase().is_in(nats_upper))
+    scope = _apply_extra_filters(scope, extra_filters)
+    drop_cols = [
+        "Mes", "Data_Fato", "Data_Reg", "Municipio", "Bairro", "Natureza", "Faixa", "Sexo", "Raca",
+        "Estado_Civil", "Escolaridade", "Profissao", "Local", "Turno", "Dia", "Vinculo",
+        "Delegacia", "Delegacia_Afeto", "Domestica", "Mes_Num", "Diff_Dias", "Tempo_Registro",
+    ]
+    keep_cols = [c for c in scope.columns if c not in drop_cols]
+    return scope.select(keep_cols).write_csv(separator=";")
 
 
 def compute_snapshot(
@@ -691,4 +793,5 @@ def compute_snapshot(
         capital_interior_yoy=capital_interior_yoy,
         region_years=region_years,
         territory_natures=territory_natures,
+        manaus_detail=_build_manaus_detail(filtered),
     )
