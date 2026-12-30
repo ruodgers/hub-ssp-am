@@ -1733,7 +1733,11 @@
         btn.classList.add("active");
         document.getElementById(`tab-${btn.dataset.tab}`).classList.add("active");
         renderVisibleCharts();
-        if (state.kernelMap) setTimeout(() => state.kernelMap.invalidateSize(), 60);
+        if (btn.dataset.tab === "territory" && state.lastData) {
+          setTimeout(() => renderKernelManaus(state.lastData), 40);
+        } else if (state.kernelMap) {
+          setTimeout(() => state.kernelMap.invalidateSize(), 60);
+        }
       });
     });
 
@@ -1784,6 +1788,10 @@
     const pts = md.kernel_points || [];
     if (!pts.length || typeof L === "undefined") {
       canvasWrap.innerHTML = `<div class="kernel-fallback-note">Sem registros georreferenciados em Manaus para o recorte atual.</div>`;
+      return;
+    }
+
+    if (canvasWrap.offsetParent === null || canvasWrap.clientWidth === 0) {
       return;
     }
 
