@@ -1786,6 +1786,12 @@
 
     const pts = md.kernel_points || [];
     if (!pts.length || typeof L === "undefined") {
+      if (state.kernelMap) {
+        state.kernelMap.remove();
+        state.kernelMap = null;
+        state.kernelHeat = null;
+        state.kernelMarkers = null;
+      }
       canvasWrap.innerHTML = `<div class="kernel-fallback-note">Sem registros georreferenciados em Manaus para o recorte atual.</div>`;
       return;
     }

@@ -247,6 +247,10 @@ select:focus-visible {
   align-items: end;
 }
 
+.filters-row.filters-row-6 {
+  grid-template-columns: minmax(95px, 0.7fr) minmax(135px, 1.05fr) minmax(150px, 1.2fr) minmax(150px, 1.2fr) minmax(155px, 1.05fr) auto;
+}
+
 .cons-filters {
   display: grid;
   grid-template-columns: 200px minmax(260px, 440px);

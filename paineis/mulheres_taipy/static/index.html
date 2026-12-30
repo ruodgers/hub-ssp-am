@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/style.css?v=29" />
+  <link rel="stylesheet" href="/static/style.css?v=30" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
@@ -148,7 +148,7 @@
     <!-- MODO 2: DADOS DESAGREGADOS PARA ANÁLISE -->
     <section class="mode-panel" id="mode-disaggregated">
       <section class="filters-card" aria-label="Filtros do painel">
-        <div class="filters-row" style="grid-template-columns: minmax(95px, 0.7fr) minmax(135px, 1.05fr) minmax(150px, 1.2fr) minmax(150px, 1.2fr) minmax(155px, 1.05fr) auto;">
+        <div class="filters-row filters-row-6">
           <div class="filter-field">
             <span class="filter-label">Anos</span>
             <details class="multi" id="filter-years">
@@ -451,7 +451,7 @@
           <details class="manaus-expand-box">
             <summary>Método e referência do mapa</summary>
             <div class="kernel-method-box">
-              O mapa de densidade Kernel suaviza as ocorrências de Manaus em raio de 150 m, 300 m ou 600 m sobre a malha urbana (OpenStreetMap), ponderado pelo volume de registros por bairro ou coordenada individual quando disponível.
+              O mapa de densidade Kernel suaviza as ocorrências de Manaus em raio de 150 m, 300 m ou 600 m sobre a malha urbana (OpenStreetMap), ponderado pelo volume de registros por bairro ou coordenada individual quando disponível (ref. metodológica: Anuário 2026, mapa 5, pág. 61).
             </div>
           </details>
           <p class="panel-footnote">Intensidade espacial na capital. Passe o mouse sobre os marcadores para ver o detalhamento por bairro.</p>
@@ -539,6 +539,6 @@
     </footer>
   </main>
 
-  <script src="/static/app.js?v=30"></script>
+  <script src="/static/app.js?v=31"></script>
 </body>
 </html>

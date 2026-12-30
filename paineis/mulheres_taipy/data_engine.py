@@ -437,7 +437,7 @@ def _build_manaus_detail(filtered: pl.DataFrame) -> dict:
     )
     bairros_ok = int(bairros_valid["ID_VITIMA_NATUREZA_ANONIMIZADO"].n_unique())
     bairros_cov = round((bairros_ok / denom) * 100, 1)
-    bairros_all = _group_unique(bairros_valid, "Bairro", "ID_VITIMA_NATUREZA_ANONIMIZADO", "Registros", limit=60).to_dicts()
+    bairros_all = _group_unique(bairros_valid, "Bairro", "ID_VITIMA_NATUREZA_ANONIMIZADO", "Registros", limit=None).to_dicts()
     bairros_list = [
         {
             "Nome": str(r["Bairro"]),
@@ -473,6 +473,7 @@ def _build_manaus_detail(filtered: pl.DataFrame) -> dict:
     has_coords = ("LATITUDE" in manaus_df.columns) and ("LONGITUDE" in manaus_df.columns)
     coord_ok = 0
     kernel_points: list[dict] = []
+    used_gps = False
     if has_coords:
         pts_df = manaus_df.filter(
             pl.col("LATITUDE").is_not_null() & pl.col("LONGITUDE").is_not_null()
@@ -483,6 +484,7 @@ def _build_manaus_detail(filtered: pl.DataFrame) -> dict:
                 kernel_points.append({"lat": float(row[0]), "lon": float(row[1]), "w": 1, "nome": "Ponto GPS"})
             except (TypeError, ValueError):
                 continue
+        used_gps = len(kernel_points) > 0
 
     if not kernel_points:
         mapped_n = 0
@@ -514,7 +516,7 @@ def _build_manaus_detail(filtered: pl.DataFrame) -> dict:
         "dips_cov": dips_cov,
         "dips": dips_list,
         "has_coords": len(kernel_points) > 0,
-        "coord_mode": "gps" if (has_coords and coord_ok > 0 and "Ponto GPS" in str(kernel_points[0])) else "bairros",
+        "coord_mode": "gps" if used_gps else "bairros",
         "coord_ok": coord_ok,
         "coord_cov": coord_cov,
         "kernel_points": kernel_points,
