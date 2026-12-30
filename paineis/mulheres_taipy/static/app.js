@@ -1738,7 +1738,6 @@
       const modeLabel = md.coord_mode === "gps" ? "coordenadas GPS" : "centroides de bairro";
       badgeEl.textContent = `Cobertura espacial (${modeLabel}): ${fmtPct(md.coord_cov)} (${fmtInt(md.coord_ok)} registros)`;
     }
-    renderBars("bars-kernel-top", (md.bairros || []).slice(0, 8), "Nome", "Registros", md.total || 1, false, false);
 
     const pts = md.kernel_points || [];
     if (!pts.length || typeof L === "undefined") {
@@ -1752,51 +1751,53 @@
 
     if (!state.kernelMap) {
       canvasWrap.innerHTML = "";
-      state.kernelMap = L.map(canvasWrap, { zoomControl: true, scrollWheelZoom: false }).setView([-3.072, -59.995], 12);
-      L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
-        attribution: "&copy; OpenStreetMap &copy; CARTO",
+      state.kernelMap = L.map(canvasWrap, { zoomControl: true, scrollWheelZoom: false }).setView([-3.065, -59.988], 12);
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: "&copy; OpenStreetMap",
         maxZoom: 18,
       }).addTo(state.kernelMap);
       state.kernelMarkers = L.layerGroup().addTo(state.kernelMap);
     }
 
-    if (state.kernelHeat) {
-      state.kernelMap.removeLayer(state.kernelHeat);
-      state.kernelHeat = null;
-    }
-    state.kernelMarkers.clearLayers();
+    requestAnimationFrame(() => {
+      if (!state.kernelMap) return;
+      state.kernelMap.invalidateSize(true);
 
-    const maxW = Math.max(...pts.map((p) => Number(p.w || 1)), 1);
-    const heatPts = pts.map((p) => [p.lat, p.lon, Math.max(0.18, Number(p.w || 1) / maxW)]);
-    const rad = state.kernelRadius <= 150 ? 18 : state.kernelRadius <= 300 ? 28 : 42;
-    const blur = state.kernelRadius <= 150 ? 14 : state.kernelRadius <= 300 ? 22 : 32;
+      if (state.kernelHeat) {
+        state.kernelMap.removeLayer(state.kernelHeat);
+        state.kernelHeat = null;
+      }
+      state.kernelMarkers.clearLayers();
 
-    if (typeof L.heatLayer === "function") {
-      state.kernelHeat = L.heatLayer(heatPts, {
-        radius: rad,
-        blur,
-        maxZoom: 14,
-        minOpacity: 0.35,
-        gradient: { 0.2: "#93c5fd", 0.45: "#6d28d9", 0.75: "#ea580c", 1.0: "#b91c1c" },
-      }).addTo(state.kernelMap);
-    }
+      const maxW = Math.max(...pts.map((p) => Number(p.w || 1)), 1);
+      const heatPts = pts.map((p) => [p.lat, p.lon, Math.max(0.28, Math.pow(Number(p.w || 1) / maxW, 0.7))]);
+      const rad = state.kernelRadius <= 150 ? 26 : state.kernelRadius <= 300 ? 38 : 54;
+      const blur = state.kernelRadius <= 150 ? 18 : state.kernelRadius <= 300 ? 26 : 36;
 
-    pts.slice(0, 35).forEach((p) => {
-      if (!p.nome || p.nome === "Ponto GPS") return;
-      L.circleMarker([p.lat, p.lon], {
-        radius: 4.5,
-        color: "#0f172a",
-        weight: 1.2,
-        fillColor: "#ffffff",
-        fillOpacity: 0.85,
-      })
-        .bindTooltip(`<strong>${esc(p.nome)}</strong>${p.zona ? ` (${esc(p.zona)})` : ""}<br/>Registros: <strong>${fmtInt(p.w)}</strong> (${fmtPct(p.pct)})`)
-        .addTo(state.kernelMarkers);
+      if (typeof L.heatLayer === "function") {
+        state.kernelHeat = L.heatLayer(heatPts, {
+          radius: rad,
+          blur,
+          max: 1.0,
+          maxZoom: 12,
+          minOpacity: 0.55,
+          gradient: { 0.15: "#60a5fa", 0.4: "#6d28d9", 0.7: "#f97316", 1.0: "#dc2626" },
+        }).addTo(state.kernelMap);
+      }
+
+      pts.slice(0, 40).forEach((p) => {
+        if (!p.nome || p.nome === "Ponto GPS") return;
+        L.circleMarker([p.lat, p.lon], {
+          radius: 5,
+          color: "#0f172a",
+          weight: 1.5,
+          fillColor: "#ffffff",
+          fillOpacity: 0.9,
+        })
+          .bindTooltip(`<strong>${esc(p.nome)}</strong>${p.zona ? ` (${esc(p.zona)})` : ""}<br/>Registros: <strong>${fmtInt(p.w)}</strong> (${fmtPct(p.pct)})`)
+          .addTo(state.kernelMarkers);
+      });
     });
-
-    setTimeout(() => {
-      if (state.kernelMap) state.kernelMap.invalidateSize();
-    }, 80);
   }
 
   async function init() {

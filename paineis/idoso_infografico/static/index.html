@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/style.css?v=5" />
+  <link rel="stylesheet" href="/static/style.css?v=6" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
@@ -410,51 +410,44 @@
             <p class="panel-footnote">Participação relativa das principais naturezas dentro da Capital e dentro do Interior.</p>
           </article>
         </div>
-        <div class="charts-grid-2" style="margin-bottom:18px;">
-          <article class="panel-card">
-            <div class="card-header-row">
-              <h2>Manaus em detalhe</h2>
-              <div class="seg-toggle" role="group" aria-label="Visão territorial de Manaus">
-                <button type="button" class="seg-btn is-active" data-manaus-view="bairros">Bairros de Manaus</button>
-                <button type="button" class="seg-btn" data-manaus-view="dips">DIPs de Manaus</button>
-              </div>
+        <article class="panel-card" style="margin-bottom:18px;">
+          <div class="card-header-row">
+            <h2>Manaus em detalhe</h2>
+            <div class="seg-toggle" role="group" aria-label="Visão territorial de Manaus">
+              <button type="button" class="seg-btn is-active" data-manaus-view="bairros">Bairros de Manaus</button>
+              <button type="button" class="seg-btn" data-manaus-view="dips">DIPs de Manaus</button>
             </div>
-            <div class="manaus-kpis" id="manaus-kpis"></div>
-            <div class="bars-list" id="bars-manaus-detail"></div>
-            <details class="manaus-expand-box">
-              <summary>Consultar valores e cobertura territorial</summary>
-              <div class="kernel-method-box" id="manaus-coverage-detail"></div>
-            </details>
-            <p class="panel-footnote">Distribuição interna da capital por bairro informado do fato ou unidade policial (DIP).</p>
-          </article>
+          </div>
+          <div class="manaus-kpis" id="manaus-kpis"></div>
+          <div class="bars-list" id="bars-manaus-detail"></div>
+          <details class="manaus-expand-box">
+            <summary>Consultar valores e cobertura territorial</summary>
+            <div class="kernel-method-box" id="manaus-coverage-detail"></div>
+          </details>
+          <p class="panel-footnote">Distribuição interna da capital por bairro informado do fato ou unidade policial (DIP).</p>
+        </article>
 
-          <article class="panel-card">
-            <div class="card-header-row">
-              <h2>Densidade Kernel · Manaus</h2>
-              <div class="seg-toggle" role="group" aria-label="Raio de suavização Kernel">
-                <button type="button" class="seg-btn" data-kernel-radius="150">150 m</button>
-                <button type="button" class="seg-btn is-active" data-kernel-radius="300">300 m</button>
-                <button type="button" class="seg-btn" data-kernel-radius="600">600 m</button>
-              </div>
+        <article class="panel-card" style="margin-bottom:18px;">
+          <div class="card-header-row">
+            <h2>Densidade Kernel · Manaus</h2>
+            <div class="seg-toggle" role="group" aria-label="Raio de suavização Kernel">
+              <button type="button" class="seg-btn" data-kernel-radius="150">150 m</button>
+              <button type="button" class="seg-btn is-active" data-kernel-radius="300">300 m</button>
+              <button type="button" class="seg-btn" data-kernel-radius="600">600 m</button>
             </div>
-            <div class="kernel-controls">
-              <span class="kernel-coverage-badge" id="kernel-coverage-badge">Cobertura de coordenadas: 0,0%</span>
+          </div>
+          <div class="kernel-controls">
+            <span class="kernel-coverage-badge" id="kernel-coverage-badge">Cobertura espacial: 0,0%</span>
+          </div>
+          <div class="kernel-canvas-wrap" id="kernel-canvas-wrap"></div>
+          <details class="manaus-expand-box">
+            <summary>Método e referência do mapa</summary>
+            <div class="kernel-method-box">
+              O mapa de densidade Kernel suaviza as ocorrências de Manaus em raio de 150 m, 300 m ou 600 m sobre a malha urbana (OpenStreetMap), ponderado pelo volume de registros por bairro ou coordenada individual quando disponível.
             </div>
-            <div class="kernel-grid">
-              <div class="kernel-canvas-wrap" id="kernel-canvas-wrap"></div>
-              <div>
-                <div class="bars-list" id="bars-kernel-top"></div>
-              </div>
-            </div>
-            <details class="manaus-expand-box">
-              <summary>Método e referência do mapa</summary>
-              <div class="kernel-method-box">
-                O mapa de densidade Kernel suaviza ocorrências georreferenciadas de Manaus em raio de 150 m, 300 m ou 600 m. Quando a base exportada omite coordenadas geográficas por diretriz LGPD, o painel preserva a análise espacial pela agregação de bairros e DIPs com indicador transparente de cobertura.
-              </div>
-            </details>
-            <p class="panel-footnote">Intensidade espacial na capital conforme disponibilidade de latitude e longitude na base carregada.</p>
-          </article>
-        </div>
+          </details>
+          <p class="panel-footnote">Intensidade espacial na capital. Passe o mouse sobre os marcadores para ver o detalhamento por bairro.</p>
+        </article>
         <article class="panel-card">
           <div class="card-header-row">
             <h2>Consulta municipal</h2>
@@ -542,6 +535,6 @@
     </footer>
   </main>
 
-  <script src="/static/app.js?v=7"></script>
+  <script src="/static/app.js?v=8"></script>
 </body>
 </html>
