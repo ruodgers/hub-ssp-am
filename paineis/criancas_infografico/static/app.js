@@ -1733,6 +1733,7 @@
         btn.classList.add("active");
         document.getElementById(`tab-${btn.dataset.tab}`).classList.add("active");
         renderVisibleCharts();
+        if (state.kernelMap) setTimeout(() => state.kernelMap.invalidateSize(), 60);
       });
     });
 
@@ -1775,39 +1776,64 @@
     if (!md || !canvasWrap) return;
 
     if (badgeEl) {
-      badgeEl.textContent = `Cobertura de coordenadas: ${fmtPct(md.coord_cov)} (${fmtInt(md.coord_ok)} pontos)`;
+      const modeLabel = md.coord_mode === "gps" ? "coordenadas GPS" : "centroides de bairro";
+      badgeEl.textContent = `Cobertura espacial (${modeLabel}): ${fmtPct(md.coord_cov)} (${fmtInt(md.coord_ok)} registros)`;
     }
     renderBars("bars-kernel-top", (md.bairros || []).slice(0, 8), "Nome", "Registros", md.total || 1, false, false);
 
-    if (!md.has_coords || !md.kernel_points || !md.kernel_points.length) {
-      canvasWrap.innerHTML = `
-        <div class="kernel-fallback-note">
-          <strong>Base LGPD sem coordenadas geográficas individuais (raio configurado: ${state.kernelRadius} m).</strong><br/>
-          O arquivo CSV anônimo carregado omite latitude e longitude exatas para proteção das vítimas. A concentração territorial na capital é exibida ao lado pelos bairros com maior volume de registros.
-        </div>
-      `;
+    const pts = md.kernel_points || [];
+    if (!pts.length || typeof L === "undefined") {
+      canvasWrap.innerHTML = `<div class="kernel-fallback-note">Sem registros georreferenciados em Manaus para o recorte atual.</div>`;
       return;
     }
 
-    const pts = md.kernel_points;
-    const lats = pts.map((p) => p[0]);
-    const lons = pts.map((p) => p[1]);
-    const minLat = Math.min(...lats);
-    const maxLat = Math.max(...lats);
-    const minLon = Math.min(...lons);
-    const maxLon = Math.max(...lons);
-    const spanLat = Math.max(maxLat - minLat, 0.01);
-    const spanLon = Math.max(maxLon - minLon, 0.01);
-    const blurR = state.kernelRadius <= 150 ? 4 : state.kernelRadius <= 300 ? 7 : 12;
+    if (!state.kernelMap) {
+      canvasWrap.innerHTML = "";
+      state.kernelMap = L.map(canvasWrap, { zoomControl: true, scrollWheelZoom: false }).setView([-3.072, -59.995], 12);
+      L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
+        attribution: "&copy; OpenStreetMap &copy; CARTO",
+        maxZoom: 18,
+      }).addTo(state.kernelMap);
+      state.kernelMarkers = L.layerGroup().addTo(state.kernelMap);
+    }
 
-    const circles = pts
-      .map((p) => {
-        const x = 16 + ((p[1] - minLon) / spanLon) * 348;
-        const y = 244 - ((p[0] - minLat) / spanLat) * 228;
-        return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${blurR}" fill="${ACCENT}" fill-opacity="0.16" />`;
+    if (state.kernelHeat) {
+      state.kernelMap.removeLayer(state.kernelHeat);
+      state.kernelHeat = null;
+    }
+    state.kernelMarkers.clearLayers();
+
+    const maxW = Math.max(...pts.map((p) => Number(p.w || 1)), 1);
+    const heatPts = pts.map((p) => [p.lat, p.lon, Math.max(0.18, Number(p.w || 1) / maxW)]);
+    const rad = state.kernelRadius <= 150 ? 18 : state.kernelRadius <= 300 ? 28 : 42;
+    const blur = state.kernelRadius <= 150 ? 14 : state.kernelRadius <= 300 ? 22 : 32;
+
+    if (typeof L.heatLayer === "function") {
+      state.kernelHeat = L.heatLayer(heatPts, {
+        radius: rad,
+        blur,
+        maxZoom: 14,
+        minOpacity: 0.35,
+        gradient: { 0.2: "#99f6e4", 0.45: "#0f766e", 0.75: "#ea580c", 1.0: "#b91c1c" },
+      }).addTo(state.kernelMap);
+    }
+
+    pts.slice(0, 35).forEach((p) => {
+      if (!p.nome || p.nome === "Ponto GPS") return;
+      L.circleMarker([p.lat, p.lon], {
+        radius: 4.5,
+        color: "#0f172a",
+        weight: 1.2,
+        fillColor: "#ffffff",
+        fillOpacity: 0.85,
       })
-      .join("");
-    canvasWrap.innerHTML = `<svg viewBox="0 0 380 260" style="width:100%;height:260px;" role="img" aria-label="Densidade Kernel de Manaus">${circles}</svg>`;
+        .bindTooltip(`<strong>${esc(p.nome)}</strong>${p.zona ? ` (${esc(p.zona)})` : ""}<br/>Registros: <strong>${fmtInt(p.w)}</strong> (${fmtPct(p.pct)})`)
+        .addTo(state.kernelMarkers);
+    });
+
+    setTimeout(() => {
+      if (state.kernelMap) state.kernelMap.invalidateSize();
+    }, 80);
   }
 
   async function init() {

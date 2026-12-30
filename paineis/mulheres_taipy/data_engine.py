@@ -347,6 +347,83 @@ def _apply_situation_filter(df: pl.DataFrame, situation: str) -> pl.DataFrame:
     return df
 
 
+MANAUS_BAIRRO_COORDS: dict[str, tuple[float, float, str]] = {
+    "CIDADE NOVA": (-3.0285, -59.9631, "Norte"),
+    "JORGE TEIXEIRA": (-3.0580, -59.9340, "Leste"),
+    "CIDADE DE DEUS": (-3.0145, -59.9485, "Norte"),
+    "NOVO ALEIXO": (-3.0465, -59.9720, "Norte"),
+    "COLÔNIA TERRA NOVA": (-3.0120, -60.0080, "Norte"),
+    "COLONIA TERRA NOVA": (-3.0120, -60.0080, "Norte"),
+    "SÃO JOSÉ OPERÁRIO": (-3.0760, -59.9430, "Leste"),
+    "SAO JOSE OPERARIO": (-3.0760, -59.9430, "Leste"),
+    "NOVA CIDADE": (-3.0055, -59.9765, "Norte"),
+    "ALVORADA": (-3.0815, -60.0445, "Centro-Oeste"),
+    "MONTE DAS OLIVEIRAS": (-3.0090, -59.9945, "Norte"),
+    "TANCREDO NEVES": (-3.0630, -59.9510, "Leste"),
+    "COMPENSA": (-3.1030, -60.0560, "Oeste"),
+    "TARUMÃ": (-3.0190, -60.0680, "Oeste"),
+    "TARUMA": (-3.0190, -60.0680, "Oeste"),
+    "TARUMÃ-AÇU": (-2.9850, -60.0950, "Oeste"),
+    "FLORES": (-3.0660, -60.0120, "Centro-Sul"),
+    "LAGO AZUL": (-2.9860, -59.9880, "Norte"),
+    "GILBERTO MESTRINHO": (-3.0720, -59.9210, "Leste"),
+    "SANTA ETELVINA": (-2.9890, -60.0110, "Norte"),
+    "PETRÓPOLIS": (-3.1165, -59.9910, "Sul"),
+    "PETROPOLIS": (-3.1165, -59.9910, "Sul"),
+    "COROADO": (-3.0950, -59.9715, "Leste"),
+    "CENTRO": (-3.1335, -60.0235, "Sul"),
+    "REDENÇÃO": (-3.0635, -60.0410, "Centro-Oeste"),
+    "REDENCAO": (-3.0635, -60.0410, "Centro-Oeste"),
+    "JAPIIM": (-3.1190, -59.9985, "Sul"),
+    "ZUMBI DOS PALMARES": (-3.0840, -59.9560, "Leste"),
+    "PARQUE 10 DE NOVEMBRO": (-3.0810, -60.0040, "Centro-Sul"),
+    "NOVO ISRAEL": (-3.0185, -60.0270, "Norte"),
+    "MAUAZINHO": (-3.1350, -59.9360, "Leste"),
+    "COLÔNIA ANTÔNIO ALEIXO": (-3.1120, -59.9080, "Leste"),
+    "COLONIA ANTONIO ALEIXO": (-3.1120, -59.9080, "Leste"),
+    "ARMANDO MENDES": (-3.0960, -59.9480, "Leste"),
+    "COLÔNIA SANTO ANTÔNIO": (-3.0355, -60.0080, "Norte"),
+    "COLONIA SANTO ANTONIO": (-3.0355, -60.0080, "Norte"),
+    "ALEIXO": (-3.0850, -59.9850, "Centro-Sul"),
+    "CACHOEIRINHA": (-3.1245, -60.0110, "Sul"),
+    "ADRIANÓPOLIS": (-3.1040, -60.0115, "Centro-Sul"),
+    "ADRIANOPOLIS": (-3.1040, -60.0115, "Centro-Sul"),
+    "CHAPADA": (-3.0940, -60.0235, "Centro-Sul"),
+    "SÃO JORGE": (-3.1100, -60.0390, "Oeste"),
+    "SAO JORGE": (-3.1100, -60.0390, "Oeste"),
+    "NOSSA SENHORA DAS GRAÇAS": (-3.1110, -60.0210, "Centro-Sul"),
+    "NOSSA SENHORA DAS GRACAS": (-3.1110, -60.0210, "Centro-Sul"),
+    "PRAÇA 14 DE JANEIRO": (-3.1235, -60.0165, "Sul"),
+    "PRACA 14 DE JANEIRO": (-3.1235, -60.0165, "Sul"),
+    "DOM PEDRO": (-3.0890, -60.0340, "Centro-Oeste"),
+    "DOM PEDRO I": (-3.0890, -60.0340, "Centro-Oeste"),
+    "PONTA NEGRA": (-3.0680, -60.0980, "Oeste"),
+    "EDUCANDOS": (-3.1440, -60.0140, "Sul"),
+    "LÍRIO DO VALE": (-3.0730, -60.0560, "Oeste"),
+    "LIRIO DO VALE": (-3.0730, -60.0560, "Oeste"),
+    "NOVA ESPERANÇA": (-3.0830, -60.0620, "Oeste"),
+    "NOVA ESPERANCA": (-3.0830, -60.0620, "Oeste"),
+    "SANTO ANTÔNIO": (-3.1210, -60.0440, "Oeste"),
+    "SANTO ANTONIO": (-3.1210, -60.0440, "Oeste"),
+    "SÃO RAIMUNDO": (-3.1280, -60.0420, "Oeste"),
+    "APARECIDA": (-3.1330, -60.0310, "Sul"),
+    "PLANALTO": (-3.0710, -60.0420, "Centro-Oeste"),
+    "SÃO FRANCISCO": (-3.1130, -60.0020, "Sul"),
+    "SAO FRANCISCO": (-3.1130, -60.0020, "Sul"),
+    "SANTA LUZIA": (-3.1420, -60.0080, "Sul"),
+    "CRESPO": (-3.1370, -59.9970, "Sul"),
+    "BETÂNIA": (-3.1310, -60.0010, "Sul"),
+    "RAIZ": (-3.1320, -60.0050, "Sul"),
+    "DISTRITO INDUSTRIAL I": (-3.1250, -59.9650, "Sul"),
+    "DISTRITO INDUSTRIAL II": (-3.1050, -59.9250, "Leste"),
+    "PURAQUEQUARA": (-3.0820, -59.8920, "Leste"),
+    "GRANDE VITÓRIA": (-3.0690, -59.9290, "Leste"),
+    "GRANDE VITORIA": (-3.0690, -59.9290, "Leste"),
+    "PAZ": (-3.0580, -60.0330, "Centro-Oeste"),
+    "DA PAZ": (-3.0580, -60.0330, "Centro-Oeste"),
+}
+
+
 def _build_manaus_detail(filtered: pl.DataFrame) -> dict:
     manaus_df = filtered.filter(pl.col("Municipio").str.to_uppercase() == "MANAUS")
     total_n = int(manaus_df["ID_VITIMA_NATUREZA_ANONIMIZADO"].n_unique())
@@ -360,13 +437,14 @@ def _build_manaus_detail(filtered: pl.DataFrame) -> dict:
     )
     bairros_ok = int(bairros_valid["ID_VITIMA_NATUREZA_ANONIMIZADO"].n_unique())
     bairros_cov = round((bairros_ok / denom) * 100, 1)
+    bairros_all = _group_unique(bairros_valid, "Bairro", "ID_VITIMA_NATUREZA_ANONIMIZADO", "Registros", limit=60).to_dicts()
     bairros_list = [
         {
             "Nome": str(r["Bairro"]),
             "Registros": int(r["Registros"]),
             "Pct": round((int(r["Registros"]) / denom) * 100, 1),
         }
-        for r in _group_unique(bairros_valid, "Bairro", "ID_VITIMA_NATUREZA_ANONIMIZADO", "Registros", limit=25).to_dicts()
+        for r in bairros_all[:25]
     ]
 
     dips_df = manaus_df.with_columns(
@@ -394,17 +472,38 @@ def _build_manaus_detail(filtered: pl.DataFrame) -> dict:
 
     has_coords = ("LATITUDE" in manaus_df.columns) and ("LONGITUDE" in manaus_df.columns)
     coord_ok = 0
-    kernel_points: list[list[float]] = []
+    kernel_points: list[dict] = []
     if has_coords:
         pts_df = manaus_df.filter(
             pl.col("LATITUDE").is_not_null() & pl.col("LONGITUDE").is_not_null()
         ).select(["LATITUDE", "LONGITUDE"])
         coord_ok = int(pts_df.height)
-        for row in pts_df.head(2000).iter_rows():
+        for row in pts_df.head(1500).iter_rows():
             try:
-                kernel_points.append([float(row[0]), float(row[1])])
+                kernel_points.append({"lat": float(row[0]), "lon": float(row[1]), "w": 1, "nome": "Ponto GPS"})
             except (TypeError, ValueError):
                 continue
+
+    if not kernel_points:
+        mapped_n = 0
+        for r in bairros_all:
+            bname = str(r["Bairro"]).strip()
+            coords = MANAUS_BAIRRO_COORDS.get(bname.upper())
+            if coords:
+                cnt = int(r["Registros"])
+                mapped_n += cnt
+                kernel_points.append({
+                    "lat": coords[0],
+                    "lon": coords[1],
+                    "zona": coords[2],
+                    "w": cnt,
+                    "nome": bname,
+                    "pct": round((cnt / denom) * 100, 1),
+                })
+        coord_ok = mapped_n
+        coord_cov = round((mapped_n / denom) * 100, 1)
+    else:
+        coord_cov = round((coord_ok / max(manaus_df.height, 1)) * 100, 1)
 
     return {
         "total": total_n,
@@ -414,9 +513,10 @@ def _build_manaus_detail(filtered: pl.DataFrame) -> dict:
         "dips_ok": dips_ok,
         "dips_cov": dips_cov,
         "dips": dips_list,
-        "has_coords": has_coords and coord_ok > 0,
+        "has_coords": len(kernel_points) > 0,
+        "coord_mode": "gps" if (has_coords and coord_ok > 0 and "Ponto GPS" in str(kernel_points[0])) else "bairros",
         "coord_ok": coord_ok,
-        "coord_cov": round((coord_ok / max(manaus_df.height, 1)) * 100, 1),
+        "coord_cov": coord_cov,
         "kernel_points": kernel_points,
     }
 
